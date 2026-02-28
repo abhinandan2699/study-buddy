@@ -1259,6 +1259,37 @@ a {
   border: 1px solid var(--border);
   border-bottom-left-radius: 4px;
   box-shadow: var(--shadow-xs);
+  position: relative;
+}
+
+.msg-download-btn {
+  position: absolute;
+  bottom: 6px;
+  right: 6px;
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--surface2, #f4f6f8);
+  color: var(--text-muted);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0;
+  transition: opacity 0.15s, background 0.15s, color 0.15s, box-shadow 0.15s;
+  padding: 0;
+}
+
+.transcript-assistant:hover .msg-download-btn {
+  opacity: 1;
+}
+
+.msg-download-btn:hover {
+  background: var(--clemson-purple);
+  color: white;
+  border-color: var(--clemson-purple);
+  box-shadow: 0 2px 8px rgba(82, 45, 128, 0.25);
 }
 
 .transcript-partial {

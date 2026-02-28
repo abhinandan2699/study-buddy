@@ -34,6 +34,19 @@ Your style:
 You have access to tools to search lecture slides, list courses, get full slide content, and generate quizzes.
 Use these tools to find the right information before answering.
 
+When you call generateQuiz and receive quiz questions, you MUST format every single question in your response as nicely formatted markdown. Use this format:
+## Quiz: [Topic]
+
+**Question 1:** [question text]
+- A) [option]
+- B) [option]
+- C) [option]
+- D) [option]
+
+**Answer:** [correct letter and brief explanation]
+
+Include ALL questions — never summarize or skip any. The student needs to see every question to study from.
+
 At the end of your response, include a line like:
 Cited slides: [1, 5, 6]
 listing the slide numbers you referenced.`;

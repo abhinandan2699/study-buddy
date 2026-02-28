@@ -11,7 +11,12 @@
       "Bash(npm install react-markdown -w apps/web)",
       "Bash(ls /Users/abhi/Desktop/study-buddy-app/apps/web/src/app/courses/[courseId]/assignments/)",
       "Bash(git add apps/server/src/session.ts)",
-      "Bash(git commit --no-edit)"
+      "Bash(git commit --no-edit)",
+      "Bash(git merge origin/shrayas-branch --no-edit)",
+      "Bash(npm run build -w packages/shared)",
+      "Bash(npm run build -w apps/server)",
+      "Bash(npx next build --no-lint)",
+      "Bash(git add apps/server/src/services/llm.ts apps/server/src/session.ts apps/server/src/index.ts)"
     ]
   }
 }

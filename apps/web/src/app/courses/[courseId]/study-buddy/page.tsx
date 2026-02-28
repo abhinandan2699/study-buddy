@@ -7,6 +7,7 @@ import { WsClient, type CourseInfo, type Citation, type TutorState, type Session
 import { MicCapture } from '@/lib/mic-capture';
 import { AudioPlayer } from '@/lib/audio-player';
 import ReactMarkdown from 'react-markdown';
+import { exportMessageToPdf } from '@/lib/pdf-export';
 
 interface TranscriptEntry {
   role: 'user' | 'assistant' | 'partial' | 'streaming';
@@ -18,6 +19,16 @@ function BackIcon() {
   return (
     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
       <polyline points="15 18 9 12 15 6" />
+    </svg>
+  );
+}
+
+function DownloadIcon() {
+  return (
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+      <polyline points="7 10 12 15 17 10" />
+      <line x1="12" y1="15" x2="12" y2="3" />
     </svg>
   );
 }
@@ -392,7 +403,16 @@ export default function StudyBuddyPage() {
             {transcript.map(entry => (
               <div key={entry.id} className={`transcript-msg transcript-${entry.role}`} style={{ position: 'relative', zIndex: 1 }}>
                 {entry.role === 'assistant' ? (
-                  <div className="tutor-md"><ReactMarkdown>{entry.text}</ReactMarkdown></div>
+                  <>
+                    <div className="tutor-md"><ReactMarkdown>{entry.text}</ReactMarkdown></div>
+                    <button
+                      className="msg-download-btn"
+                      onClick={() => exportMessageToPdf(entry.text)}
+                      title="Download as PDF"
+                    >
+                      <DownloadIcon />
+                    </button>
+                  </>
                 ) : (
                   entry.text
                 )}
