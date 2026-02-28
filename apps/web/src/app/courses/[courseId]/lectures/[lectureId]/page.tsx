@@ -24,10 +24,6 @@ function BackIcon() {
   );
 }
 
-function formatCourseName(id: string) {
-  return id.replace(/([A-Za-z]+)(\d+)/, '$1 $2');
-}
-
 export default function LectureDetailPage() {
   const params = useParams();
   const courseId = params.courseId as string;
@@ -45,8 +41,6 @@ export default function LectureDetailPage() {
       .catch(() => setLoading(false));
   }, [courseId, lectureId]);
 
-  const displayCourse = formatCourseName(courseId);
-
   return (
     <>
       <div className="page-header">
@@ -54,9 +48,9 @@ export default function LectureDetailPage() {
           <BackIcon />
           Lectures
         </button>
-        <h1 className="page-title" style={{ marginTop: 4 }}>{lectureId}</h1>
-        <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', marginTop: 2 }}>
-          {displayCourse} · {data?.slides.length ?? '—'} slides
+        <h1 className="page-title" style={{ marginTop: 6 }}>{lectureId}</h1>
+        <p className="page-subtitle">
+          {courseId} · {data?.slides.length ?? '—'} slides
         </p>
 
         <div className="lecture-tabs">
@@ -76,9 +70,12 @@ export default function LectureDetailPage() {
         <hr className="page-divider" style={{ marginTop: 0 }} />
       </div>
 
-      <div className="dashboard-page" style={{ paddingTop: 0 }}>
+      <div className="list-page" style={{ paddingTop: 0 }}>
         {loading ? (
-          <div className="loading-state"><p>Loading lecture...</p></div>
+          <div className="loading-state">
+            <div className="loading-spinner" />
+            <p>Loading lecture…</p>
+          </div>
         ) : !data ? (
           <div className="empty-state-page"><p>Lecture not found.</p></div>
         ) : tab === 'notes' ? (
@@ -100,6 +97,7 @@ export default function LectureDetailPage() {
                       : <pre className="md-pre"><code>{children}</code></pre>,
                   table: ({ children }) => <div className="md-table-wrap"><table className="md-table">{children}</table></div>,
                   strong: ({ children }) => <strong className="md-strong">{children}</strong>,
+                  hr: () => <hr className="md-hr" />,
                 }}
               >
                 {data.notes}

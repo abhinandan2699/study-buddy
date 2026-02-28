@@ -45,6 +45,7 @@ export function Sidebar() {
     <nav className="sidebar">
       <div className="sidebar-logo">
         <PawIcon />
+        <span className="sidebar-logo-label">StudyBuddy</span>
       </div>
 
       <div className="sidebar-nav">
