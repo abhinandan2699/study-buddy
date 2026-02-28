@@ -148,6 +148,8 @@ export class Session {
     const { signal } = this.currentAbort;
 
     this.setState('thinking');
+    // Remember this question even if we get interrupted (so next answer has full context)
+    this.conversationHistory.push({ role: 'user', content: query });
 
     try {
       // Build tool executors — these are the actions the LLM agent can call
@@ -183,11 +185,12 @@ export class Session {
       };
 
       // Agent loop: LLM picks tools → we execute → LLM answers with context
+      // (user message already pushed to history above, pass rest to avoid duplicate)
       const { response: fullResponse, citations } = await agentStreamResponse({
         userQuery: query,
         courseId: this.courseId,
         lectureId: this.lectureId,
-        conversationHistory: this.conversationHistory,
+        conversationHistory: this.conversationHistory.slice(0, -1),
         tools,
         signal,
         onToken: (token) => {
@@ -207,8 +210,7 @@ export class Session {
 
       if (signal.aborted) return;
 
-      // Save to conversation history
-      this.conversationHistory.push({ role: 'user', content: query });
+      // Save assistant reply to history (user was already pushed at start)
       this.conversationHistory.push({ role: 'assistant', content: fullResponse });
 
       // 3. Stream TTS — buffer small chunks into ~32KB pieces
@@ -261,6 +263,8 @@ export class Session {
     } catch (err: any) {
       if (err.name === 'AbortError' || signal.aborted) {
         console.log('[session] Query processing aborted');
+        // Mark this turn as interrupted so next answer has full context
+        this.conversationHistory.push({ role: 'assistant', content: '[Interrupted]' });
         return;
       }
       console.error('[session] Query processing error:', err);

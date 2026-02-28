@@ -104,11 +104,13 @@ export class LectureStore {
 
     for (const courseDir of courses) {
       const coursePath = path.join(this.lectureRoot, courseDir.name);
-      const lectureDirs = fs.readdirSync(coursePath, { withFileTypes: true })
+      const lecturesSubdir = path.join(coursePath, 'lectures');
+      if (!fs.existsSync(lecturesSubdir)) continue;
+      const lectureDirs = fs.readdirSync(lecturesSubdir, { withFileTypes: true })
         .filter(d => d.isDirectory());
 
       for (const lectureDir of lectureDirs) {
-        const lecturePath = path.join(coursePath, lectureDir.name);
+        const lecturePath = path.join(lecturesSubdir, lectureDir.name);
         const slides = await this.loadSlides(lecturePath);
         if (slides.length > 0) {
           const key = `${courseDir.name}/${lectureDir.name}`;
@@ -162,11 +164,27 @@ export class LectureStore {
       });
     }
 
-    return Array.from(courseMap.entries()).map(([id, lectures]) => ({
-      id,
-      name: id,
-      lectures: lectures.sort((a, b) => a.id.localeCompare(b.id)),
-    }));
+    return Array.from(courseMap.entries()).map(([id, lectures]) => {
+      const assignmentsDir = path.join(this.lectureRoot, id, 'assignments');
+      const assignmentCount = fs.existsSync(assignmentsDir)
+        ? fs.readdirSync(assignmentsDir).filter(f => f.endsWith('.md')).length
+        : 0;
+
+      const metaPath = path.join(this.lectureRoot, id, 'course.json');
+      const meta = fs.existsSync(metaPath)
+        ? JSON.parse(fs.readFileSync(metaPath, 'utf-8'))
+        : {};
+
+      return {
+        id,
+        name: meta.name || id,
+        code: meta.code || id,
+        term: meta.term || '',
+        description: meta.description || '',
+        lectures: lectures.sort((a, b) => a.id.localeCompare(b.id)),
+        assignmentCount,
+      };
+    });
   }
 
   getAllSlideChunks() {
