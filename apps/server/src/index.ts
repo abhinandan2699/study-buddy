@@ -1,5 +1,7 @@
 import express from 'express';
 import http from 'http';
+import fs from 'fs';
+import path from 'path';
 import { WebSocketServer } from 'ws';
 import { config, validateConfig } from './config.js';
 import { LectureStore } from './services/lectureStore.js';
@@ -33,6 +35,44 @@ async function main() {
     res.header('Access-Control-Allow-Origin', '*');
     res.header('Access-Control-Allow-Headers', '*');
     next();
+  });
+
+  app.get('/courses', (_req, res) => {
+    res.json({ courses: lectureStore.getCourses() });
+  });
+
+  // Lecture slides + notes
+  app.get('/courses/:courseId/lectures/:lectureId', (req, res) => {
+    const { courseId, lectureId } = req.params;
+    const lecture = lectureStore.getLecture(courseId, lectureId);
+    if (!lecture) return res.status(404).json({ error: 'Lecture not found' });
+
+    const notesPath = path.join(config.lectureRoot, courseId, 'lectures', lectureId, 'notes.md');
+    const notes = fs.existsSync(notesPath) ? fs.readFileSync(notesPath, 'utf-8') : null;
+
+    res.json({ courseId, lectureId, slides: lecture.slides, notes });
+  });
+
+  // Assignment list
+  app.get('/courses/:courseId/assignments', (req, res) => {
+    const { courseId } = req.params;
+    const dir = path.join(config.lectureRoot, courseId, 'assignments');
+    if (!fs.existsSync(dir)) return res.json({ assignments: [] });
+
+    const assignments = fs.readdirSync(dir)
+      .filter(f => f.endsWith('.md'))
+      .sort()
+      .map(f => ({ id: f.replace('.md', ''), filename: f }));
+
+    res.json({ assignments });
+  });
+
+  // Assignment content
+  app.get('/courses/:courseId/assignments/:assignmentId', (req, res) => {
+    const { courseId, assignmentId } = req.params;
+    const filePath = path.join(config.lectureRoot, courseId, 'assignments', `${assignmentId}.md`);
+    if (!fs.existsSync(filePath)) return res.status(404).json({ error: 'Assignment not found' });
+    res.json({ content: fs.readFileSync(filePath, 'utf-8') });
   });
 
   app.get('/health', (_req, res) => {
