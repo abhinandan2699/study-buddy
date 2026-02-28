@@ -82,6 +82,11 @@ export interface TtsAudioEvent {
   isLast: boolean;
 }
 
+export interface TtsFallbackEvent {
+  type: 'tts.fallback';
+  text: string;
+}
+
 export type TutorState = 'listening' | 'thinking' | 'speaking';
 
 export interface TutorStateEvent {
@@ -101,6 +106,7 @@ export type ServerEvent =
   | RagCitationsEvent
   | LlmTokenEvent
   | TtsAudioEvent
+  | TtsFallbackEvent
   | TutorStateEvent
   | ErrorEvent;
 

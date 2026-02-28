@@ -4,6 +4,8 @@ export interface TtsStreamOptions {
   text: string;
   signal?: AbortSignal;
   onAudioChunk: (chunk: Buffer, isLast: boolean) => void;
+  /** Called when TTS is skipped (e.g. no key or API error) so client can use browser TTS */
+  onFallback?: (text: string) => void;
 }
 
 /**
@@ -11,10 +13,11 @@ export interface TtsStreamOptions {
  * Returns when complete or aborted.
  */
 export async function streamTts(opts: TtsStreamOptions): Promise<void> {
-  const { text, signal, onAudioChunk } = opts;
+  const { text, signal, onAudioChunk, onFallback } = opts;
 
   if (!config.elevenlabsApiKey) {
     console.log('[tts] No ElevenLabs key — skipping TTS');
+    if (text.trim()) onFallback?.(text);
     onAudioChunk(Buffer.alloc(0), true);
     return;
   }
@@ -24,30 +27,43 @@ export async function streamTts(opts: TtsStreamOptions): Promise<void> {
     return;
   }
 
-  const url = `https://api.elevenlabs.io/v1/text-to-speech/${config.elevenlabsVoiceId}/stream`;
+  const DEFAULT_VOICE_ID = 'JBFqnCBsd6RMkjVDRZzb';
 
-  const response = await fetch(url, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'xi-api-key': config.elevenlabsApiKey,
-    },
-    body: JSON.stringify({
-      text,
-      model_id: 'eleven_turbo_v2_5',
-      voice_settings: {
-        stability: 0.5,
-        similarity_boost: 0.75,
+  const doFetch = (voiceId: string) =>
+    fetch(`https://api.elevenlabs.io/v1/text-to-speech/${voiceId}/stream`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'xi-api-key': config.elevenlabsApiKey,
       },
-      output_format: 'mp3_44100_128',
-    }),
-    signal,
-  });
+      body: JSON.stringify({
+        text,
+        model_id: 'eleven_turbo_v2_5',
+        voice_settings: {
+          stability: 0.5,
+          similarity_boost: 0.75,
+        },
+        output_format: 'mp3_44100_128',
+      }),
+      signal,
+    });
+
+  let response = await doFetch(config.elevenlabsVoiceId);
+
+  // If configured voice not found (404), retry with default voice once
+  if (response.status === 404) {
+    const errJson = await response.json().catch(() => ({}));
+    if (errJson.detail?.code === 'voice_not_found' && config.elevenlabsVoiceId !== DEFAULT_VOICE_ID) {
+      console.warn(`[tts] Voice ${config.elevenlabsVoiceId} not found, using default voice`);
+      response = await doFetch(DEFAULT_VOICE_ID);
+    }
+  }
 
   if (!response.ok) {
     const errText = await response.text().catch(() => 'unknown');
     console.warn(`[tts] ElevenLabs error ${response.status}: ${errText}`);
-    // Non-fatal: skip TTS, text response already sent to client
+    // Non-fatal: skip TTS, let client use browser TTS fallback
+    onFallback?.(text);
     onAudioChunk(Buffer.alloc(0), true);
     return;
   }

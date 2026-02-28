@@ -98,8 +98,23 @@ export default function Home() {
           }
           break;
 
+        case 'tts.fallback':
+          // ElevenLabs failed (e.g. quota) — use browser TTS so voice still works
+          if (event.text.trim()) {
+            const utterance = new SpeechSynthesisUtterance(event.text);
+            utterance.rate = 0.95;
+            window.speechSynthesis.speak(utterance);
+          }
+          break;
+
         case 'tutor.state':
           setTutorState(event.state);
+          // New response starting — stop any current TTS so old voice doesn't overlap the new one
+          if (event.state === 'thinking') {
+            playerRef.current?.stop();
+            playerRef.current?.reset();
+            window.speechSynthesis.cancel();
+          }
           if (event.state === 'listening') {
             // Finalize any remaining streaming text
             const remaining = streamingTextRef.current;
@@ -153,6 +168,7 @@ export default function Home() {
     wsRef.current?.sessionStop();
     micRef.current?.stop();
     playerRef.current?.stop();
+    window.speechSynthesis.cancel();
     setSessionActive(false);
     setMicActive(false);
   }, []);
@@ -176,8 +192,9 @@ export default function Home() {
   }, [micActive]);
 
   const handleInterrupt = useCallback(() => {
-    // Stop audio playback immediately
+    // Stop audio playback immediately (ElevenLabs stream + browser TTS fallback)
     playerRef.current?.stop();
+    window.speechSynthesis.cancel();
     playerRef.current?.reset();
     // Tell server to cancel
     wsRef.current?.sendInterrupt();
@@ -195,6 +212,10 @@ export default function Home() {
 
   const handleSendText = useCallback(() => {
     if (!textInput.trim() || !sessionActive) return;
+    // Stop current TTS so the new response's voice plays from the start
+    playerRef.current?.stop();
+    playerRef.current?.reset();
+    window.speechSynthesis.cancel();
     wsRef.current?.sendText(textInput.trim());
     setTextInput('');
   }, [textInput, sessionActive]);

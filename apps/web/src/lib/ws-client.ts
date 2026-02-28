@@ -31,6 +31,7 @@ export type ServerEvent =
   | { type: 'rag.citations'; citations: Citation[] }
   | { type: 'llm.token'; token: string }
   | { type: 'tts.audio'; audio_base64: string; isLast: boolean }
+  | { type: 'tts.fallback'; text: string }
   | { type: 'tutor.state'; state: TutorState }
   | { type: 'error'; message: string };
 

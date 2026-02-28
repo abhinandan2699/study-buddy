@@ -97,6 +97,11 @@ export class Session {
   }
 
   private handleAudioChunk(pcm16Base64: string, _sampleRate: number) {
+    // Don't feed mic to STT while the tutor is speaking — avoids transcribing
+    // the speaker (echo) as the user's next message.
+    if (this.state === 'speaking') {
+      return;
+    }
     if (!this.sttProvider) {
       return;
     }
@@ -165,12 +170,12 @@ export class Session {
         slideNumbers,
       );
 
-      // 2. Stream LLM response
+      // 2. Stream LLM response (full session history so the tutor remembers all previous Q&A)
       let fullResponse = '';
       const llmResult = await streamLlmResponse({
         slideContext,
         userQuery: query,
-        conversationHistory: this.conversationHistory.slice(-6), // Last 3 exchanges
+        conversationHistory: this.conversationHistory,
         signal,
         onToken: (token) => {
           if (signal.aborted) return;
@@ -197,6 +202,9 @@ export class Session {
       await streamTts({
         text: fullResponse,
         signal,
+        onFallback: (text) => {
+          if (!signal.aborted) this.send({ type: 'tts.fallback', text });
+        },
         onAudioChunk: (chunk, isLast) => {
           if (signal.aborted) return;
 
@@ -249,6 +257,10 @@ export class Session {
 
   private setState(state: TutorState) {
     this.state = state;
+    // When tutor starts speaking, flush STT buffer so we don't transcribe echo
+    if (state === 'speaking') {
+      this.sttProvider?.flush?.();
+    }
     this.send({ type: 'tutor.state', state });
   }
 
