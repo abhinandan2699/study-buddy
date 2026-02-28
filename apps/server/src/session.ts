@@ -179,8 +179,19 @@ export class Session {
             userQuery: `Generate exactly ${numQ} multiple-choice quiz questions based on these lecture slides. For each question, provide 4 options (A-D) and indicate the correct answer. Format as JSON array: [{"question":"...","options":["A)...","B)...","C)...","D)..."],"answer":"A"}]`,
             onToken: (t) => { quizText += t; },
           });
-          const jsonMatch = quizText.match(/\[[\s\S]*\]/);
-          return jsonMatch ? { quiz: JSON.parse(jsonMatch[0]) } : { quiz: quizText };
+          // Extract JSON array — try parsing progressively to handle trailing text
+          const startIdx = quizText.indexOf('[');
+          if (startIdx !== -1) {
+            const candidate = quizText.slice(startIdx);
+            // Find the matching closing bracket by trying to parse
+            for (let end = candidate.lastIndexOf(']'); end >= 0; end = candidate.lastIndexOf(']', end - 1)) {
+              try {
+                const parsed = JSON.parse(candidate.slice(0, end + 1));
+                return { quiz: parsed };
+              } catch { /* try shorter substring */ }
+            }
+          }
+          return { quiz: quizText };
         },
       };
 

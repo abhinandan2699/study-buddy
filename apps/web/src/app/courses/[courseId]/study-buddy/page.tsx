@@ -5,6 +5,7 @@ import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import { WsClient, type CourseInfo, type Citation, type TutorState } from '@/lib/ws-client';
 import { MicCapture } from '@/lib/mic-capture';
 import { AudioPlayer } from '@/lib/audio-player';
+import ReactMarkdown from 'react-markdown';
 
 interface TranscriptEntry {
   role: 'user' | 'assistant' | 'partial' | 'streaming';
@@ -323,13 +324,17 @@ export default function StudyBuddyPage() {
 
             {transcript.map(entry => (
               <div key={entry.id} className={`transcript-msg transcript-${entry.role}`}>
-                {entry.text}
+                {entry.role === 'assistant' ? (
+                  <div className="tutor-md"><ReactMarkdown>{entry.text}</ReactMarkdown></div>
+                ) : (
+                  entry.text
+                )}
               </div>
             ))}
 
             {streamingText && (
               <div className="transcript-msg transcript-streaming">
-                {streamingText}
+                <div className="tutor-md"><ReactMarkdown>{streamingText}</ReactMarkdown></div>
                 <span style={{ animation: 'pulse 1s infinite' }}>|</span>
               </div>
             )}

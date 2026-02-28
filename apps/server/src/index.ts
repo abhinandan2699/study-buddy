@@ -187,13 +187,16 @@ async function main() {
         onToken: (token) => { quizText += token; },
       });
 
-      // Try to extract JSON from the response
-      const jsonMatch = quizText.match(/\[[\s\S]*\]/);
-      if (jsonMatch) {
-        res.json({ quiz: JSON.parse(jsonMatch[0]), courseId, lectureId });
-      } else {
-        res.json({ quiz: quizText, courseId, lectureId });
+      // Try to extract JSON array from the response
+      const startIdx = quizText.indexOf('[');
+      let parsed = null;
+      if (startIdx !== -1) {
+        const candidate = quizText.slice(startIdx);
+        for (let end = candidate.lastIndexOf(']'); end >= 0; end = candidate.lastIndexOf(']', end - 1)) {
+          try { parsed = JSON.parse(candidate.slice(0, end + 1)); break; } catch { /* try shorter */ }
+        }
       }
+      res.json({ quiz: parsed || quizText, courseId, lectureId });
     } catch (err: any) {
       console.error('[actions] generateQuiz error:', err);
       res.status(500).json({ error: err.message });

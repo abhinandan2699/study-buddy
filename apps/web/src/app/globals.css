@@ -1293,6 +1293,105 @@ a {
   flex-shrink: 0;
 }
 
+/* ─── Tutor Markdown (chat bubbles) ────────────────── */
+.tutor-md {
+  font-size: 0.90rem;
+  line-height: 1.55;
+}
+
+.tutor-md > *:first-child { margin-top: 0; }
+.tutor-md > *:last-child { margin-bottom: 0; }
+
+.tutor-md p {
+  margin: 0 0 8px;
+}
+
+.tutor-md h1, .tutor-md h2, .tutor-md h3 {
+  font-weight: 700;
+  margin: 12px 0 6px;
+  line-height: 1.3;
+}
+
+.tutor-md h1 { font-size: 1.1rem; }
+.tutor-md h2 { font-size: 1rem; }
+.tutor-md h3 { font-size: 0.93rem; }
+
+.tutor-md ul, .tutor-md ol {
+  padding-left: 20px;
+  margin: 4px 0 8px;
+}
+
+.tutor-md li {
+  margin-bottom: 3px;
+}
+
+.tutor-md strong {
+  font-weight: 700;
+}
+
+.tutor-md em {
+  font-style: italic;
+}
+
+.tutor-md code {
+  background: rgba(0,0,0,0.06);
+  padding: 1px 5px;
+  border-radius: 4px;
+  font-family: 'Menlo', 'Monaco', 'Consolas', monospace;
+  font-size: 0.83em;
+}
+
+.tutor-md pre {
+  background: #1a1b2e;
+  color: #c9d1d9;
+  padding: 12px 14px;
+  border-radius: 8px;
+  overflow-x: auto;
+  margin: 8px 0;
+  font-size: 0.82rem;
+  line-height: 1.55;
+}
+
+.tutor-md pre code {
+  background: none;
+  padding: 0;
+  font-size: inherit;
+  color: inherit;
+}
+
+.tutor-md blockquote {
+  border-left: 3px solid var(--clemson-orange);
+  margin: 8px 0;
+  padding: 4px 12px;
+  color: var(--text-muted);
+  font-style: italic;
+}
+
+.tutor-md table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.84rem;
+  margin: 8px 0;
+}
+
+.tutor-md th, .tutor-md td {
+  padding: 6px 10px;
+  border: 1px solid var(--border);
+  text-align: left;
+}
+
+.tutor-md th {
+  background: var(--surface2);
+  font-weight: 700;
+  font-size: 0.8rem;
+}
+
+.tutor-md hr {
+  border: none;
+  border-top: 1px solid var(--border);
+  margin: 10px 0;
+}
+
 /* Empty states (tutor) */
 .empty-state {
   text-align: center;
