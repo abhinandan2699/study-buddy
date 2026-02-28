@@ -1,6 +1,6 @@
 import fs from 'fs';
 import path from 'path';
-import type { CourseInfo, LectureInfo, Slide, Lecture } from '@studybuddy/shared';
+import type { AssignmentInfo, CourseInfo, LectureInfo, Slide, Lecture } from '@studybuddy/shared';
 
 /**
  * Parses a .txt file with slide markers:
@@ -166,9 +166,15 @@ export class LectureStore {
 
     return Array.from(courseMap.entries()).map(([id, lectures]) => {
       const assignmentsDir = path.join(this.lectureRoot, id, 'assignments');
-      const assignmentCount = fs.existsSync(assignmentsDir)
-        ? fs.readdirSync(assignmentsDir).filter(f => f.endsWith('.md')).length
-        : 0;
+      const assignments: AssignmentInfo[] = fs.existsSync(assignmentsDir)
+        ? fs.readdirSync(assignmentsDir)
+            .filter(f => f.endsWith('.md'))
+            .sort()
+            .map(f => {
+              const assignmentId = f.replace(/\.md$/i, '');
+              return { id: assignmentId, name: assignmentId };
+            })
+        : [];
 
       const metaPath = path.join(this.lectureRoot, id, 'course.json');
       const meta = fs.existsSync(metaPath)
@@ -182,9 +188,21 @@ export class LectureStore {
         term: meta.term || '',
         description: meta.description || '',
         lectures: lectures.sort((a, b) => a.id.localeCompare(b.id)),
-        assignmentCount,
+        assignments,
+        assignmentCount: assignments.length,
       };
     });
+  }
+
+  /** Get raw markdown content for an assignment (for assignment-mode tutor). */
+  getAssignmentContent(courseId: string, assignmentId: string): string | null {
+    const filePath = path.join(this.lectureRoot, courseId, 'assignments', `${assignmentId}.md`);
+    if (!fs.existsSync(filePath)) return null;
+    try {
+      return fs.readFileSync(filePath, 'utf-8');
+    } catch {
+      return null;
+    }
   }
 
   getAllSlideChunks() {

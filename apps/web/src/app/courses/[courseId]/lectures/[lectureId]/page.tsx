@@ -18,10 +18,34 @@ interface LectureData {
 
 function BackIcon() {
   return (
-    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
       <polyline points="15 18 9 12 15 6" />
     </svg>
   );
+}
+
+function NotesTabIcon() {
+  return (
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z" />
+      <path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z" />
+    </svg>
+  );
+}
+
+function SlidesTabIcon() {
+  return (
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <rect x="2" y="3" width="20" height="14" rx="2" />
+      <line x1="8" y1="21" x2="16" y2="21" />
+      <line x1="12" y1="17" x2="12" y2="21" />
+    </svg>
+  );
+}
+
+function formatLectureNum(id: string) {
+  const match = id.match(/\d+$/);
+  return match ? String(parseInt(match[0])).padStart(2, '0') : id;
 }
 
 export default function LectureDetailPage() {
@@ -41,36 +65,54 @@ export default function LectureDetailPage() {
       .catch(() => setLoading(false));
   }, [courseId, lectureId]);
 
+  const lecNum = formatLectureNum(lectureId);
+
   return (
     <>
-      <div className="page-header">
-        <button className="course-back-btn" onClick={() => router.push(`/courses/${courseId}/lectures`)}>
+      {/* ── Hero Banner ─────────────────────────────────── */}
+      <div className="lecture-hero">
+        <span className="lecture-hero-bg-num">{lecNum}</span>
+
+        <button
+          className="lecture-hero-back"
+          onClick={() => router.push(`/courses/${courseId}/lectures`)}
+        >
           <BackIcon />
           Lectures
         </button>
-        <h1 className="page-title" style={{ marginTop: 6 }}>{lectureId}</h1>
-        <p className="page-subtitle">
-          {courseId} · {data?.slides.length ?? '—'} slides
-        </p>
 
-        <div className="lecture-tabs">
+        <h1 className="lecture-hero-title">{lectureId}</h1>
+
+        <div className="lecture-hero-meta">
+          <span className="lecture-hero-meta-text">{courseId}</span>
+          <span className="lecture-hero-pill">
+            {data?.slides.length ?? '—'} slides
+          </span>
+        </div>
+
+        {/* Tabs flush with bottom of hero */}
+        <div className="lecture-hero-tabs">
           <button
-            className={`lecture-tab ${tab === 'notes' ? 'active' : ''}`}
+            className={`lecture-hero-tab ${tab === 'notes' ? 'active' : ''}`}
             onClick={() => setTab('notes')}
           >
-            Notes
+            <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+              <NotesTabIcon /> Notes
+            </span>
           </button>
           <button
-            className={`lecture-tab ${tab === 'slides' ? 'active' : ''}`}
+            className={`lecture-hero-tab ${tab === 'slides' ? 'active' : ''}`}
             onClick={() => setTab('slides')}
           >
-            Slides ({data?.slides.length ?? 0})
+            <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+              <SlidesTabIcon /> Slides ({data?.slides.length ?? 0})
+            </span>
           </button>
         </div>
-        <hr className="page-divider" style={{ marginTop: 0 }} />
       </div>
 
-      <div className="list-page" style={{ paddingTop: 0 }}>
+      {/* ── Content ─────────────────────────────────────── */}
+      <div className="list-page" style={{ paddingTop: 28 }}>
         {loading ? (
           <div className="loading-state">
             <div className="loading-spinner" />

@@ -4,10 +4,16 @@
  */
 
 // Inline the types to avoid workspace dependency issues with Next.js
+export interface AssignmentInfo {
+  id: string;
+  name: string;
+}
+
 export interface CourseInfo {
   id: string;
   name: string;
   lectures: LectureInfo[];
+  assignments?: AssignmentInfo[];
 }
 
 export interface LectureInfo {
@@ -15,6 +21,8 @@ export interface LectureInfo {
   name: string;
   slideCount: number;
 }
+
+export type SessionMode = 'lecture' | 'assignment';
 
 export interface Citation {
   slide: number;
@@ -110,8 +118,8 @@ export class WsClient {
     }
   }
 
-  sessionStart(courseId: string, lectureId: string) {
-    this.send({ type: 'session.start', courseId, lectureId });
+  sessionStart(courseId: string, mode: SessionMode, lectureId?: string, assignmentId?: string) {
+    this.send({ type: 'session.start', courseId, mode, lectureId, assignmentId });
   }
 
   sendAudioChunk(pcm16Base64: string, sampleRate: number) {

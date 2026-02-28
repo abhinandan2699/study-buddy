@@ -182,6 +182,7 @@ async function main() {
       const { streamLlmResponse } = await import('./services/llm.js');
       let quizText = '';
       await streamLlmResponse({
+        mode: 'lecture',
         slideContext: slideText,
         userQuery: `Generate exactly ${numQuestions} multiple-choice quiz questions based on these lecture slides. For each question, provide 4 options (A-D) and indicate the correct answer. Format as JSON array: [{"question":"...","options":["A)...","B)...","C)...","D)..."],"answer":"A"}]`,
         onToken: (token) => { quizText += token; },

@@ -6,14 +6,19 @@ import ReactMarkdown from 'react-markdown';
 
 function BackIcon() {
   return (
-    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
       <polyline points="15 18 9 12 15 6" />
     </svg>
   );
 }
 
-function formatCourseName(id: string) {
-  return id.replace(/([A-Za-z]+)(\d+)/, '$1 $2');
+function formatLabel(id: string) {
+  return id.replace(/([A-Za-z]+)(\d+)/, '$1 $2').replace(/_/g, ' ');
+}
+
+function formatNum(id: string) {
+  const match = id.match(/\d+$/);
+  return match ? String(parseInt(match[0])).padStart(2, '0') : '';
 }
 
 export default function AssignmentDetailPage() {
@@ -32,23 +37,41 @@ export default function AssignmentDetailPage() {
       .catch(() => setLoading(false));
   }, [courseId, assignmentId]);
 
+  const aNum = formatNum(assignmentId);
+  const aLabel = formatLabel(assignmentId);
+
   return (
     <>
-      <div className="page-header">
-        <button className="course-back-btn" onClick={() => router.push(`/courses/${courseId}/assignments`)}>
+      {/* ── Hero Banner ─────────────────────────────────── */}
+      <div className="lecture-hero" style={{ background: 'linear-gradient(140deg, #1e8449 0%, #27ae60 100%)' }}>
+        <span className="lecture-hero-bg-num">{aNum}</span>
+
+        <button
+          className="lecture-hero-back"
+          onClick={() => router.push(`/courses/${courseId}/assignments`)}
+        >
           <BackIcon />
           Assignments
         </button>
-        <h1 className="page-title" style={{ marginTop: 4 }}>{assignmentId.replace(/_/g, ' ')}</h1>
-        <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', marginTop: 2 }}>
-          {formatCourseName(courseId)}
-        </p>
-        <hr className="page-divider" />
+
+        <h1 className="lecture-hero-title">{aLabel}</h1>
+
+        <div className="lecture-hero-meta">
+          <span className="lecture-hero-meta-text">{courseId}</span>
+          <span className="lecture-hero-pill">Markdown</span>
+        </div>
+
+        {/* Spacer so tab area aligns */}
+        <div style={{ height: 12 }} />
       </div>
 
-      <div className="dashboard-page" style={{ paddingTop: 0 }}>
+      {/* ── Content ─────────────────────────────────────── */}
+      <div className="list-page" style={{ paddingTop: 28 }}>
         {loading ? (
-          <div className="loading-state"><p>Loading assignment...</p></div>
+          <div className="loading-state">
+            <div className="loading-spinner" />
+            <p>Loading assignment…</p>
+          </div>
         ) : !content ? (
           <div className="empty-state-page"><p>Assignment not found.</p></div>
         ) : (

@@ -15,6 +15,8 @@ A real-time voice tutor that answers questions about your lecture content using 
 
 **Where the voice tutor lives:** The tutor UI with all the above fixes is at **`/courses/[courseId]/study-buddy`** (e.g. open Dashboard → click a course → click **StudyBuddy**). The root `/` shows the dashboard (course cards), not the old single-page tutor.
 
+- **Lecture vs Assignment mode:** In Session Setup you can choose **Topic type: Lecture** or **Assignment**. For **Lecture**, the tutor uses RAG over that lecture’s slides (same as before). For **Assignment**, it uses the selected assignment’s markdown: it gives **overview**, **deliverables**, and **hints only** — it will **not** give full solutions. If the student asks for the answer or solution, it politely declines and offers hints instead.
+
 ---
 
 ## Quick Start

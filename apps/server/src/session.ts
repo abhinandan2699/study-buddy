@@ -4,6 +4,7 @@ import type {
   ServerEvent,
   Citation,
   TutorState,
+  SessionMode,
 } from '@studybuddy/shared';
 import { LectureStore } from './services/lectureStore.js';
 import { VectorIndex } from './services/vectorIndex.js';
@@ -19,6 +20,8 @@ interface ConversationMessage {
 export class Session {
   private courseId: string | null = null;
   private lectureId: string | null = null;
+  private assignmentId: string | null = null;
+  private mode: SessionMode = 'lecture';
   private sttProvider: SttProvider | null = null;
   private currentAbort: AbortController | null = null;
   private state: TutorState = 'listening';
@@ -53,7 +56,7 @@ export class Session {
   private handleEvent(event: ClientEvent) {
     switch (event.type) {
       case 'session.start':
-        this.handleSessionStart(event.courseId, event.lectureId);
+        this.handleSessionStart(event.courseId, event.mode, event.lectureId, event.assignmentId);
         break;
       case 'audio.chunk':
         this.handleAudioChunk(event.pcm16_base64, event.sampleRate);
@@ -70,12 +73,15 @@ export class Session {
     }
   }
 
-  private handleSessionStart(courseId: string, lectureId: string) {
+  private handleSessionStart(courseId: string, mode: SessionMode, lectureId?: string, assignmentId?: string) {
     this.courseId = courseId;
-    this.lectureId = lectureId;
+    this.mode = mode;
+    this.lectureId = mode === 'lecture' ? (lectureId ?? null) : null;
+    this.assignmentId = mode === 'assignment' ? (assignmentId ?? null) : null;
     this.conversationHistory = [];
     this.setState('listening');
-    console.log(`[session] Started: ${courseId}/${lectureId}`);
+    const target = mode === 'lecture' ? `lecture ${this.lectureId}` : `assignment ${this.assignmentId}`;
+    console.log(`[session] Started: ${courseId}/${target}`);
 
     // Create STT provider
     this.sttProvider?.close();
@@ -133,8 +139,16 @@ export class Session {
   }
 
   private async processQuery(query: string) {
-    if (!this.courseId || !this.lectureId) {
+    if (!this.courseId) {
+      this.sendError('No course selected. Start a session first.');
+      return;
+    }
+    if (this.mode === 'lecture' && !this.lectureId) {
       this.sendError('No lecture selected. Start a session first.');
+      return;
+    }
+    if (this.mode === 'assignment' && !this.assignmentId) {
+      this.sendError('No assignment selected. Start a session first.');
       return;
     }
 
@@ -152,72 +166,101 @@ export class Session {
     this.conversationHistory.push({ role: 'user', content: query });
 
     try {
-      // Build tool executors — these are the actions the LLM agent can call
-      const tools: ToolExecutors = {
-        listCourses: () => {
-          return { courses: this.lectureStore.getCourses() };
-        },
-        searchSlides: async (args) => {
-          const citations = await this.vectorIndex.query(args.query, args.courseId, args.lectureId);
-          const slideNumbers = citations.map(c => c.slide);
-          const slideContext = this.vectorIndex.getSlideTexts(args.courseId, args.lectureId, slideNumbers);
-          return { citations, slideContext, courseId: args.courseId, lectureId: args.lectureId };
-        },
-        getSlides: (args) => {
-          const lecture = this.lectureStore.getLecture(args.courseId, args.lectureId);
-          if (!lecture) return { error: `Lecture ${args.courseId}/${args.lectureId} not found` };
-          return { slides: lecture.slides, slideCount: lecture.slides.length };
-        },
-        generateQuiz: async (args) => {
-          const lecture = this.lectureStore.getLecture(args.courseId, args.lectureId);
-          if (!lecture) return { error: `Lecture ${args.courseId}/${args.lectureId} not found` };
-          const slideText = lecture.slides.map(s => `[Slide ${s.slideNumber}]\n${s.text}`).join('\n\n');
-          const numQ = args.numQuestions || 3;
-          let quizText = '';
-          await streamLlmResponse({
-            slideContext: slideText,
-            userQuery: `Generate exactly ${numQ} multiple-choice quiz questions based on these lecture slides. For each question, provide 4 options (A-D) and indicate the correct answer. Format as JSON array: [{"question":"...","options":["A)...","B)...","C)...","D)..."],"answer":"A"}]`,
-            onToken: (t) => { quizText += t; },
-          });
-          // Extract JSON array — try parsing progressively to handle trailing text
-          const startIdx = quizText.indexOf('[');
-          if (startIdx !== -1) {
-            const candidate = quizText.slice(startIdx);
-            // Find the matching closing bracket by trying to parse
-            for (let end = candidate.lastIndexOf(']'); end >= 0; end = candidate.lastIndexOf(']', end - 1)) {
-              try {
-                const parsed = JSON.parse(candidate.slice(0, end + 1));
-                return { quiz: parsed };
-              } catch { /* try shorter substring */ }
-            }
-          }
-          return { quiz: quizText };
-        },
-      };
+      let fullResponse = '';
 
-      // Agent loop: LLM picks tools → we execute → LLM answers with context
-      // (user message already pushed to history above, pass rest to avoid duplicate)
-      const { response: fullResponse, citations } = await agentStreamResponse({
-        userQuery: query,
-        courseId: this.courseId,
-        lectureId: this.lectureId,
-        conversationHistory: this.conversationHistory.slice(0, -1),
-        tools,
-        signal,
-        onToken: (token) => {
-          if (signal.aborted) return;
-          this.send({ type: 'llm.token', token });
-        },
-        onToolCall: (name, args) => {
-          console.log(`[session] Agent calling tool: ${name}`);
-        },
-        onToolResult: (name, result) => {
-          // Send citations to client when searchSlides returns
-          if (name === 'searchSlides' && result?.citations) {
-            this.send({ type: 'rag.citations', citations: result.citations });
-          }
-        },
-      });
+      if (this.mode === 'assignment' && this.assignmentId) {
+        // ── Assignment mode: simple LLM streaming (no agent tools) ──
+        const content = this.lectureStore.getAssignmentContent(this.courseId!, this.assignmentId!);
+        if (!content) {
+          this.sendError('Assignment content not found.');
+          return;
+        }
+        this.send({
+          type: 'rag.citations',
+          citations: [{ slide: 0, excerpt: `Assignment: ${this.assignmentId}` }],
+        });
+
+        if (signal.aborted) return;
+
+        fullResponse = await streamLlmResponse({
+          mode: 'assignment',
+          assignmentContext: content,
+          userQuery: query,
+          conversationHistory: this.conversationHistory.slice(0, -1),
+          signal,
+          onToken: (token) => {
+            if (signal.aborted) return;
+            this.send({ type: 'llm.token', token });
+          },
+        });
+      } else {
+        // ── Lecture mode: agent loop with tool calling ──
+        const tools: ToolExecutors = {
+          listCourses: () => {
+            return { courses: this.lectureStore.getCourses() };
+          },
+          searchSlides: async (args) => {
+            const citations = await this.vectorIndex.query(args.query, args.courseId, args.lectureId);
+            const slideNumbers = citations.map(c => c.slide);
+            const slideContext = this.vectorIndex.getSlideTexts(args.courseId, args.lectureId, slideNumbers);
+            return { citations, slideContext, courseId: args.courseId, lectureId: args.lectureId };
+          },
+          getSlides: (args) => {
+            const lecture = this.lectureStore.getLecture(args.courseId, args.lectureId);
+            if (!lecture) return { error: `Lecture ${args.courseId}/${args.lectureId} not found` };
+            return { slides: lecture.slides, slideCount: lecture.slides.length };
+          },
+          generateQuiz: async (args) => {
+            const lecture = this.lectureStore.getLecture(args.courseId, args.lectureId);
+            if (!lecture) return { error: `Lecture ${args.courseId}/${args.lectureId} not found` };
+            const slideText = lecture.slides.map(s => `[Slide ${s.slideNumber}]\n${s.text}`).join('\n\n');
+            const numQ = args.numQuestions || 3;
+            let quizText = '';
+            await streamLlmResponse({
+              mode: 'lecture',
+              slideContext: slideText,
+              userQuery: `Generate exactly ${numQ} multiple-choice quiz questions based on these lecture slides. For each question, provide 4 options (A-D) and indicate the correct answer. Format as JSON array: [{"question":"...","options":["A)...","B)...","C)...","D)..."],"answer":"A"}]`,
+              onToken: (t) => { quizText += t; },
+            });
+            // Extract JSON array — try parsing progressively to handle trailing text
+            const startIdx = quizText.indexOf('[');
+            if (startIdx !== -1) {
+              const candidate = quizText.slice(startIdx);
+              for (let end = candidate.lastIndexOf(']'); end >= 0; end = candidate.lastIndexOf(']', end - 1)) {
+                try {
+                  const parsed = JSON.parse(candidate.slice(0, end + 1));
+                  return { quiz: parsed };
+                } catch { /* try shorter substring */ }
+              }
+            }
+            return { quiz: quizText };
+          },
+        };
+
+        const agentResult = await agentStreamResponse({
+          userQuery: query,
+          courseId: this.courseId,
+          lectureId: this.lectureId!,
+          conversationHistory: this.conversationHistory.slice(0, -1),
+          tools,
+          signal,
+          onToken: (token) => {
+            if (signal.aborted) return;
+            this.send({ type: 'llm.token', token });
+          },
+          onToolCall: (name, args) => {
+            console.log(`[session] Agent calling tool: ${name}`);
+          },
+          onToolResult: (name, result) => {
+            // Send citations to client when searchSlides returns
+            if (name === 'searchSlides' && result?.citations) {
+              this.send({ type: 'rag.citations', citations: result.citations });
+            }
+          },
+        });
+
+        fullResponse = agentResult.response;
+      }
 
       if (signal.aborted) return;
 
