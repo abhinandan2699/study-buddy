@@ -13,6 +13,8 @@ A real-time voice tutor that answers questions about your lecture content using 
 - **Stop old voice when starting a new question:** When you type or speak a new question while the tutor is still talking, the **old TTS is stopped** so the new answer's voice plays from the start. The client stops playback when: (1) you send a new message (Send or Enter), and (2) when the server signals a new response (`tutor.state === 'thinking'`), so the transition to the next answer is smooth with no overlap.
 - **Conversation memory:** The tutor now receives the **full conversation history** for the current session (all previous questions and answers), not just the last few turns, so it can refer back to earlier questions and give consistent, context-aware answers.
 
+**Where the voice tutor lives:** The tutor UI with all the above fixes is at **`/courses/[courseId]/study-buddy`** (e.g. open Dashboard → click a course → click **StudyBuddy**). The root `/` shows the dashboard (course cards), not the old single-page tutor.
+
 ---
 
 ## Quick Start
@@ -62,12 +64,12 @@ This starts:
 
 ### 5. Use it
 
-1. Open `http://localhost:3000`
-2. Select a course and lecture from the dropdown
-3. Click **Start Tutor**
-4. Click the mic button or type a question
-5. The tutor answers using voice + text with slide citations
-6. **Interrupt anytime** by clicking the stop button or speaking
+1. Open `http://localhost:3000` (Dashboard).
+2. Click a **course** (e.g. CPSC1020), then click **StudyBuddy** to open the voice tutor (`/courses/CPSC1020/study-buddy`).
+3. Select a **lecture** from the dropdown and click **Start Tutor**.
+4. Click the mic button or type a question.
+5. The tutor answers using voice + text with slide citations.
+6. **Interrupt anytime** by clicking the red stop button or by sending a new message (old voice stops, new answer plays).
 
 ## Lecture Directory Structure
 
@@ -161,6 +163,10 @@ WebSocket messages use JSON. See `packages/shared/src/index.ts` for full type de
 
 ### "Tutor's own voice is transcribed as my next message" (echo)
 - The app **mutes STT while the tutor is speaking**: mic audio is not sent to speech-to-text during TTS playback, so the speaker output is not transcribed as your next question. Use the **interrupt (stop) button** to cut off the tutor and ask a new question.
+
+### Still seeing echo or old voice playing after a new question?
+- **Use the correct page:** Open **Dashboard** → click a **course** → click **StudyBuddy**. The tutor is at `/courses/[courseId]/study-buddy`.
+- **Echo with browser TTS:** If ElevenLabs fails (e.g. invalid API key), the app uses browser TTS. The **client** now gates mic: it does not send audio to the server while tutor voice is playing (ElevenLabs or browser). So you should no longer see the tutor's reply transcribed as your message. Restart the app and do a hard refresh (Cmd+Shift+R / Ctrl+Shift+R).
 
 ### "No courses found"
 - Check that `LECTURE_ROOT` in `.env` points to a directory with the correct structure
