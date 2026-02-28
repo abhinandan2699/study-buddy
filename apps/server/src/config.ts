@@ -11,7 +11,7 @@ export const config = {
   port: parseInt(process.env.PORT || '3001', 10),
 
   // Lecture root directory
-  lectureRoot: path.resolve(__dirname, '../../..', process.env.LECTURE_ROOT || 'lectures'),
+  lectureRoot: path.resolve(__dirname, '../../..', process.env.LECTURE_ROOT || 'courses'),
 
   // LLM provider
   llmProvider: (process.env.LLM_PROVIDER || 'openai') as 'openai' | 'azure',

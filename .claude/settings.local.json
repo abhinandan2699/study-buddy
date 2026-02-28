@@ -1,0 +1,17 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(git mv lectures/CPSC2120/Lecture01/slides.txt lectures/CPSC2120/lectures/Lecture01/slides.txt)",
+      "Bash(git mv lectures/CPSC2120/Lecture02/slides.txt lectures/CPSC2120/lectures/Lecture02/slides.txt)",
+      "Bash(git mv lectures/STAT3090/Lecture01/slides.txt lectures/STAT3090/lectures/Lecture01/slides.txt)",
+      "Bash(git mv lectures/STAT8020/Lecture01/slides.txt lectures/STAT8020/lectures/Lecture01/slides.txt)",
+      "Bash(git mv lectures courses)",
+      "Bash(npm install)",
+      "Bash(./node_modules/.bin/tsx --version)",
+      "Bash(npm install react-markdown -w apps/web)",
+      "Bash(ls /Users/abhi/Desktop/study-buddy-app/apps/web/src/app/courses/[courseId]/assignments/)",
+      "Bash(git add apps/server/src/session.ts)",
+      "Bash(git commit --no-edit)"
+    ]
+  }
+}

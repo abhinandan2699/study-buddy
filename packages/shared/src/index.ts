@@ -1,10 +1,16 @@
 // ── WebSocket Protocol Types ──
 
 // Client -> Server events
+export type SessionMode = 'lecture' | 'assignment';
+
 export interface SessionStartEvent {
   type: 'session.start';
   courseId: string;
-  lectureId: string;
+  /** When mode is 'lecture' */
+  lectureId?: string;
+  /** When mode is 'assignment' */
+  assignmentId?: string;
+  mode: SessionMode;
 }
 
 export interface AudioChunkEvent {
@@ -34,10 +40,16 @@ export type ClientEvent =
   | SessionStopEvent;
 
 // Server -> Client events
+export interface AssignmentInfo {
+  id: string;
+  name: string;
+}
+
 export interface CourseInfo {
   id: string;
   name: string;
   lectures: LectureInfo[];
+  assignments: AssignmentInfo[];
 }
 
 export interface LectureInfo {
@@ -82,6 +94,11 @@ export interface TtsAudioEvent {
   isLast: boolean;
 }
 
+export interface TtsFallbackEvent {
+  type: 'tts.fallback';
+  text: string;
+}
+
 export type TutorState = 'listening' | 'thinking' | 'speaking';
 
 export interface TutorStateEvent {
@@ -101,6 +118,7 @@ export type ServerEvent =
   | RagCitationsEvent
   | LlmTokenEvent
   | TtsAudioEvent
+  | TtsFallbackEvent
   | TutorStateEvent
   | ErrorEvent;
 

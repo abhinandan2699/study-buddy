@@ -15,6 +15,8 @@ export interface SttProvider {
   sendAudio(pcm16: Buffer): void;
   /** Signal end of audio / close connection */
   close(): void;
+  /** Discard buffered audio without transcribing (e.g. when tutor starts speaking to avoid echo) */
+  flush?: () => void;
   /** Whether this provider supports streaming */
   readonly isStreaming: boolean;
 }
@@ -149,6 +151,15 @@ class AzureSpeechStt implements SttProvider {
     }
   }
 
+  /** Discard buffered audio so we don't transcribe tutor's own voice (echo) */
+  flush(): void {
+    if (this.pendingTranscription) return;
+    this.audioBuffers = [];
+    this.totalBytes = 0;
+    this.hasSpeech = false;
+    this.lastSpeechTime = 0;
+  }
+
   private calculateRms(pcm16: Buffer): number {
     let sum = 0;
     const samples = pcm16.length / 2;
@@ -197,7 +208,7 @@ class AzureSpeechStt implements SttProvider {
           'Content-Type': `audio/wav; codecs=audio/pcm; samplerate=${this.sampleRate}`,
           'Accept': 'application/json',
         },
-        body: wav,
+        body: wav as unknown as BodyInit,
       });
 
       if (!response.ok) {

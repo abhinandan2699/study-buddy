@@ -1,0 +1,192 @@
+openapi: 3.0.3
+info:
+  title: StudyBuddy Agent Tools
+  description: REST API tools for the StudyBuddy Copilot Studio agent. Provides lecture search, slide retrieval, and quiz generation.
+  version: "1.0"
+servers:
+  - url: https://unsociably-botryose-soo.ngrok-free.dev
+    description: Public tunnel to local StudyBuddy server
+
+paths:
+  /actions/listCourses:
+    get:
+      operationId: listCourses
+      summary: List all available courses and lectures
+      description: Returns all courses and their lectures with slide counts. Use this to discover what content is available before searching.
+      responses:
+        "200":
+          description: List of courses
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  courses:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id:
+                          type: string
+                          description: Course ID (e.g. CPSC1020)
+                        name:
+                          type: string
+                        lectures:
+                          type: array
+                          items:
+                            type: object
+                            properties:
+                              id:
+                                type: string
+                                description: Lecture ID (e.g. Lecture01)
+                              name:
+                                type: string
+                              slideCount:
+                                type: integer
+
+  /actions/searchSlides:
+    post:
+      operationId: searchSlides
+      summary: Search lecture slides using semantic vector search
+      description: Given a student's question, finds the most relevant slides from a specific lecture using RAG (Retrieval-Augmented Generation). Returns citations and full slide text for grounding answers.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [courseId, lectureId, query]
+              properties:
+                courseId:
+                  type: string
+                  description: "Course ID (e.g. CPSC1020)"
+                lectureId:
+                  type: string
+                  description: "Lecture ID (e.g. Lecture01)"
+                query:
+                  type: string
+                  description: "The student's question to search for"
+      responses:
+        "200":
+          description: Search results with citations and slide context
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  citations:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        slide:
+                          type: integer
+                          description: Slide number
+                        excerpt:
+                          type: string
+                          description: Short excerpt from the slide
+                  slideContext:
+                    type: string
+                    description: Full text of relevant slides for grounding
+                  courseId:
+                    type: string
+                  lectureId:
+                    type: string
+        "400":
+          description: Missing required fields
+
+  /actions/getSlides:
+    post:
+      operationId: getSlides
+      summary: Get all slides from a specific lecture
+      description: Returns the full content of every slide in a lecture. Use this when the student wants to review an entire lecture or needs broad context.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [courseId, lectureId]
+              properties:
+                courseId:
+                  type: string
+                  description: "Course ID (e.g. CPSC1020)"
+                lectureId:
+                  type: string
+                  description: "Lecture ID (e.g. Lecture01)"
+      responses:
+        "200":
+          description: All slides from the lecture
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  courseId:
+                    type: string
+                  lectureId:
+                    type: string
+                  slides:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        slideNumber:
+                          type: integer
+                        text:
+                          type: string
+                  slideCount:
+                    type: integer
+        "404":
+          description: Lecture not found
+
+  /actions/generateQuiz:
+    post:
+      operationId: generateQuiz
+      summary: Generate quiz questions from lecture slides
+      description: Creates multiple-choice quiz questions based on lecture content. Useful for testing student understanding after a tutoring session.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [courseId, lectureId]
+              properties:
+                courseId:
+                  type: string
+                  description: "Course ID (e.g. CPSC1020)"
+                lectureId:
+                  type: string
+                  description: "Lecture ID (e.g. Lecture01)"
+                numQuestions:
+                  type: integer
+                  default: 3
+                  description: "Number of quiz questions to generate (1-10)"
+      responses:
+        "200":
+          description: Generated quiz questions
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  quiz:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        question:
+                          type: string
+                        options:
+                          type: array
+                          items:
+                            type: string
+                        answer:
+                          type: string
+                  courseId:
+                    type: string
+                  lectureId:
+                    type: string
+        "404":
+          description: Lecture not found

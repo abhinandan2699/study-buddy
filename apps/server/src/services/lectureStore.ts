@@ -1,6 +1,6 @@
 import fs from 'fs';
 import path from 'path';
-import type { CourseInfo, LectureInfo, Slide, Lecture } from '@studybuddy/shared';
+import type { AssignmentInfo, CourseInfo, LectureInfo, Slide, Lecture } from '@studybuddy/shared';
 
 /**
  * Parses a .txt file with slide markers:
@@ -104,11 +104,13 @@ export class LectureStore {
 
     for (const courseDir of courses) {
       const coursePath = path.join(this.lectureRoot, courseDir.name);
-      const lectureDirs = fs.readdirSync(coursePath, { withFileTypes: true })
+      const lecturesSubdir = path.join(coursePath, 'lectures');
+      if (!fs.existsSync(lecturesSubdir)) continue;
+      const lectureDirs = fs.readdirSync(lecturesSubdir, { withFileTypes: true })
         .filter(d => d.isDirectory());
 
       for (const lectureDir of lectureDirs) {
-        const lecturePath = path.join(coursePath, lectureDir.name);
+        const lecturePath = path.join(lecturesSubdir, lectureDir.name);
         const slides = await this.loadSlides(lecturePath);
         if (slides.length > 0) {
           const key = `${courseDir.name}/${lectureDir.name}`;
@@ -162,11 +164,45 @@ export class LectureStore {
       });
     }
 
-    return Array.from(courseMap.entries()).map(([id, lectures]) => ({
-      id,
-      name: id,
-      lectures: lectures.sort((a, b) => a.id.localeCompare(b.id)),
-    }));
+    return Array.from(courseMap.entries()).map(([id, lectures]) => {
+      const assignmentsDir = path.join(this.lectureRoot, id, 'assignments');
+      const assignments: AssignmentInfo[] = fs.existsSync(assignmentsDir)
+        ? fs.readdirSync(assignmentsDir)
+            .filter(f => f.endsWith('.md'))
+            .sort()
+            .map(f => {
+              const assignmentId = f.replace(/\.md$/i, '');
+              return { id: assignmentId, name: assignmentId };
+            })
+        : [];
+
+      const metaPath = path.join(this.lectureRoot, id, 'course.json');
+      const meta = fs.existsSync(metaPath)
+        ? JSON.parse(fs.readFileSync(metaPath, 'utf-8'))
+        : {};
+
+      return {
+        id,
+        name: meta.name || id,
+        code: meta.code || id,
+        term: meta.term || '',
+        description: meta.description || '',
+        lectures: lectures.sort((a, b) => a.id.localeCompare(b.id)),
+        assignments,
+        assignmentCount: assignments.length,
+      };
+    });
+  }
+
+  /** Get raw markdown content for an assignment (for assignment-mode tutor). */
+  getAssignmentContent(courseId: string, assignmentId: string): string | null {
+    const filePath = path.join(this.lectureRoot, courseId, 'assignments', `${assignmentId}.md`);
+    if (!fs.existsSync(filePath)) return null;
+    try {
+      return fs.readFileSync(filePath, 'utf-8');
+    } catch {
+      return null;
+    }
   }
 
   getAllSlideChunks() {
