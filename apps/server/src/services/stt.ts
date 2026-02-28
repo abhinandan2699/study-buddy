@@ -104,37 +104,68 @@ class AzureSpeechStt implements SttProvider {
   private audioBuffers: Buffer[] = [];
   private totalBytes = 0;
   private closed = false;
-  private transcribeTimer: ReturnType<typeof setInterval> | null = null;
+  private checkTimer: ReturnType<typeof setInterval> | null = null;
   private pendingTranscription = false;
   private readonly BYTES_PER_SECOND: number;
+
+  // Silence detection
+  private lastSpeechTime = 0;    // timestamp of last chunk with speech
+  private hasSpeech = false;     // whether we've seen speech in current segment
+  private readonly SILENCE_THRESHOLD = 500;   // RMS below this = silence
+  private readonly SILENCE_DURATION_MS = 1500; // 1.5s of silence = end of utterance
 
   constructor(private callbacks: SttCallbacks, private sampleRate: number) {
     this.BYTES_PER_SECOND = this.sampleRate * 2; // 16-bit mono
     console.log('[stt:azure] Initialized, sample rate:', sampleRate);
 
-    // Check for accumulated audio every 2 seconds
-    this.transcribeTimer = setInterval(() => {
-      // Need at least 1 second of audio
-      if (this.totalBytes >= this.BYTES_PER_SECOND && !this.pendingTranscription) {
-        console.log(`[stt:azure] Timer: ${this.totalBytes} bytes accumulated, transcribing...`);
+    // Check every 300ms if user has stopped speaking
+    this.checkTimer = setInterval(() => {
+      if (this.pendingTranscription || this.totalBytes === 0) return;
+
+      const now = Date.now();
+      const silenceMs = now - this.lastSpeechTime;
+
+      // Transcribe when: we have speech followed by enough silence
+      if (this.hasSpeech && silenceMs >= this.SILENCE_DURATION_MS) {
+        console.log(`[stt:azure] Silence detected (${silenceMs}ms), transcribing ${this.totalBytes} bytes...`);
         this.transcribeAndClear();
       }
-    }, 3000);
+    }, 300);
   }
 
   sendAudio(pcm16: Buffer): void {
     if (this.closed) return;
     this.audioBuffers.push(pcm16);
     this.totalBytes += pcm16.length;
+
+    // Calculate RMS energy to detect speech vs silence
+    const rms = this.calculateRms(pcm16);
+    if (rms > this.SILENCE_THRESHOLD) {
+      this.lastSpeechTime = Date.now();
+      if (!this.hasSpeech) {
+        this.hasSpeech = true;
+        this.callbacks.onPartial('...');
+      }
+    }
+  }
+
+  private calculateRms(pcm16: Buffer): number {
+    let sum = 0;
+    const samples = pcm16.length / 2;
+    for (let i = 0; i < pcm16.length; i += 2) {
+      const sample = pcm16.readInt16LE(i);
+      sum += sample * sample;
+    }
+    return Math.sqrt(sum / samples);
   }
 
   close(): void {
     if (this.closed) return;
     this.closed = true;
     console.log(`[stt:azure] Closing with ${this.totalBytes} bytes buffered`);
-    if (this.transcribeTimer) {
-      clearInterval(this.transcribeTimer);
-      this.transcribeTimer = null;
+    if (this.checkTimer) {
+      clearInterval(this.checkTimer);
+      this.checkTimer = null;
     }
     if (this.totalBytes > 0) {
       this.transcribeAndClear(true);
@@ -149,6 +180,7 @@ class AzureSpeechStt implements SttProvider {
     const combined = Buffer.concat(this.audioBuffers);
     this.audioBuffers = [];
     this.totalBytes = 0;
+    this.hasSpeech = false;
 
     const durationSec = (combined.length / this.BYTES_PER_SECOND).toFixed(1);
     console.log(`[stt:azure] Sending ${combined.length} bytes (${durationSec}s) to Azure...`);
