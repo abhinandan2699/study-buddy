@@ -1,0 +1,115 @@
+--- slide 1 ---
+STAT 3090 - Introductory Business Statistics
+Lecture 1: Descriptive Statistics
+
+Topics:
+- Types of data
+- Measures of central tendency
+- Measures of variability
+- Data visualization basics
+
+--- slide 2 ---
+Types of Data
+
+Categorical (Qualitative):
+- Nominal: categories with no order (e.g., colors, gender, major)
+- Ordinal: categories with a natural order (e.g., satisfaction: low/medium/high)
+
+Numerical (Quantitative):
+- Discrete: countable values (e.g., number of students, defects)
+- Continuous: any value in a range (e.g., weight, temperature, time)
+
+The type of data determines which statistical methods are appropriate.
+
+--- slide 3 ---
+Measures of Central Tendency
+
+Mean (average):
+  x̄ = (Σ xᵢ) / n
+  - Uses all data points
+  - Sensitive to outliers
+  Example: {2, 3, 4, 5, 100} → mean = 22.8
+
+Median: the middle value when data is sorted
+  - Robust to outliers
+  Example: {2, 3, 4, 5, 100} → median = 4
+
+Mode: the most frequent value
+  - Can be used for categorical data
+  - A dataset can be multimodal
+
+--- slide 4 ---
+When to Use Each Measure
+
+- Symmetric distribution: mean ≈ median ≈ mode → use mean
+- Skewed distribution: mean is pulled toward the tail
+  - Right-skewed: mean > median
+  - Left-skewed: mean < median
+  - Use median for skewed data
+
+- Categorical data: use mode
+
+Example: Income data is typically right-skewed (a few very high earners pull the mean up), so median household income is the preferred measure.
+
+--- slide 5 ---
+Measures of Variability
+
+Range: max - min
+  - Simple but sensitive to outliers
+
+Variance: average squared deviation from the mean
+  s² = Σ(xᵢ - x̄)² / (n - 1)
+  - Uses (n-1) for sample variance (Bessel's correction)
+
+Standard Deviation: s = √(s²)
+  - Same units as the data
+  - Most commonly used measure of spread
+
+Interquartile Range (IQR): Q3 - Q1
+  - Range of the middle 50% of data
+  - Robust to outliers
+
+--- slide 6 ---
+The Empirical Rule (68-95-99.7 Rule)
+
+For approximately normal (bell-shaped) distributions:
+- About 68% of data falls within 1 standard deviation of the mean
+- About 95% of data falls within 2 standard deviations
+- About 99.7% of data falls within 3 standard deviations
+
+This is useful for:
+- Identifying unusual observations (outliers)
+- Quick probability estimates
+- Quality control (Six Sigma)
+
+If a value is more than 2 standard deviations from the mean, it's unusual.
+If more than 3, it's very unusual (potential outlier).
+
+--- slide 7 ---
+Data Visualization
+
+Histogram: shows distribution of numerical data
+- X-axis: value ranges (bins)
+- Y-axis: frequency or relative frequency
+- Reveals shape: symmetric, skewed, bimodal
+
+Box Plot: five-number summary visualization
+- Min, Q1, Median, Q3, Max
+- Shows outliers as individual points
+- Great for comparing groups side by side
+
+Bar Chart: for categorical data
+- Height represents frequency or percentage
+
+Scatter Plot: relationship between two numerical variables
+
+--- slide 8 ---
+Summary
+
+- Data types determine appropriate analysis methods
+- Central tendency: mean (sensitive to outliers), median (robust), mode (categorical)
+- Variability: range, variance, standard deviation, IQR
+- The empirical rule helps identify unusual observations in bell-shaped data
+- Choose visualizations based on data type and what you want to show
+
+Next lecture: Probability Foundations

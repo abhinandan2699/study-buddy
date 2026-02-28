@@ -1,0 +1,143 @@
+--- slide 1 ---
+STAT 8020 - Advanced Statistical Methods
+Lecture 1: Review of Probability and Random Variables
+
+Topics:
+- Probability axioms
+- Random variables (discrete and continuous)
+- Expected value and variance
+- Common distributions
+
+--- slide 2 ---
+Probability Axioms (Kolmogorov)
+
+For a sample space S and events A, B:
+
+Axiom 1: P(A) ≥ 0 for any event A
+Axiom 2: P(S) = 1
+Axiom 3: If A and B are mutually exclusive, P(A ∪ B) = P(A) + P(B)
+
+Consequences:
+- P(∅) = 0
+- P(A') = 1 - P(A) (complement rule)
+- P(A ∪ B) = P(A) + P(B) - P(A ∩ B) (inclusion-exclusion)
+
+--- slide 3 ---
+Conditional Probability and Bayes' Theorem
+
+Conditional probability:
+  P(A|B) = P(A ∩ B) / P(B), provided P(B) > 0
+
+Independence: A and B are independent iff P(A ∩ B) = P(A)P(B)
+
+Bayes' Theorem:
+  P(A|B) = P(B|A) · P(A) / P(B)
+
+With partitions B₁, B₂, ..., Bₖ:
+  P(Bⱼ|A) = P(A|Bⱼ)P(Bⱼ) / Σᵢ P(A|Bᵢ)P(Bᵢ)
+
+--- slide 4 ---
+Random Variables
+
+A random variable X is a function from the sample space to the real numbers: X: S → ℝ
+
+Discrete RV: takes countably many values
+  - Described by probability mass function (PMF): p(x) = P(X = x)
+  - Σ p(x) = 1
+
+Continuous RV: takes uncountably many values
+  - Described by probability density function (PDF): f(x)
+  - P(a ≤ X ≤ b) = ∫ₐᵇ f(x) dx
+  - ∫₋∞^∞ f(x) dx = 1
+
+--- slide 5 ---
+Expected Value and Variance
+
+Expected value (mean):
+  Discrete: E[X] = Σ x · p(x)
+  Continuous: E[X] = ∫ x · f(x) dx
+
+Properties:
+  E[aX + b] = aE[X] + b
+  E[X + Y] = E[X] + E[Y] (always, even if dependent)
+
+Variance:
+  Var(X) = E[(X - μ)²] = E[X²] - (E[X])²
+
+Properties:
+  Var(aX + b) = a² · Var(X)
+  If X, Y independent: Var(X + Y) = Var(X) + Var(Y)
+
+--- slide 6 ---
+Common Discrete Distributions
+
+Bernoulli(p): X ∈ {0, 1}, P(X=1) = p
+  E[X] = p, Var(X) = p(1-p)
+
+Binomial(n, p): number of successes in n trials
+  P(X=k) = C(n,k) pᵏ (1-p)ⁿ⁻ᵏ
+  E[X] = np, Var(X) = np(1-p)
+
+Poisson(λ): count of events in fixed interval
+  P(X=k) = e⁻λ λᵏ / k!
+  E[X] = λ, Var(X) = λ
+
+--- slide 7 ---
+Common Continuous Distributions
+
+Uniform(a, b):
+  f(x) = 1/(b-a) for a ≤ x ≤ b
+  E[X] = (a+b)/2, Var(X) = (b-a)²/12
+
+Normal(μ, σ²):
+  f(x) = (1/√(2πσ²)) exp(-(x-μ)²/(2σ²))
+  E[X] = μ, Var(X) = σ²
+
+Standard normal: Z ~ N(0,1)
+  Standardization: Z = (X - μ) / σ
+
+Exponential(λ):
+  f(x) = λe⁻λˣ for x ≥ 0
+  E[X] = 1/λ, Var(X) = 1/λ²
+
+--- slide 8 ---
+Moment Generating Functions (MGFs)
+
+The MGF of X is: M_X(t) = E[e^(tX)]
+
+Why useful:
+1. The k-th moment: E[Xᵏ] = M_X^(k)(0) (k-th derivative at t=0)
+2. Uniqueness: if two RVs have the same MGF, they have the same distribution
+3. Sum of independent RVs: M_{X+Y}(t) = M_X(t) · M_Y(t)
+
+Examples:
+  Normal(μ, σ²): M(t) = exp(μt + σ²t²/2)
+  Poisson(λ): M(t) = exp(λ(eᵗ - 1))
+
+--- slide 9 ---
+Law of Large Numbers and CLT
+
+Law of Large Numbers (LLN):
+  As n → ∞, the sample mean X̄ₙ → μ (in probability)
+
+Central Limit Theorem (CLT):
+  For iid X₁, ..., Xₙ with mean μ and variance σ²:
+  √n(X̄ₙ - μ) / σ → N(0, 1) as n → ∞
+
+Practical implication: for large n, X̄ is approximately normal regardless of the underlying distribution.
+
+Rule of thumb: n ≥ 30 is often "large enough"
+
+--- slide 10 ---
+Summary
+
+Key concepts reviewed:
+1. Probability axioms provide the foundation for all of statistics
+2. Bayes' theorem connects prior and posterior probabilities
+3. Random variables can be discrete (PMF) or continuous (PDF)
+4. E[X] and Var(X) are the two most important summaries
+5. Know the key distributions: Bernoulli, Binomial, Poisson, Normal, Exponential
+6. MGFs uniquely identify distributions and simplify calculations
+7. CLT justifies normal approximations for sample means
+
+Next lecture: Point Estimation and Sufficiency

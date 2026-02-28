@@ -1,0 +1,158 @@
+--- slide 1 ---
+CPSC 1020 - Introduction to Programming
+Lecture 2: Control Flow — Conditionals and Loops
+
+Topics:
+- Boolean expressions
+- if / else / else if
+- switch statements
+- while and for loops
+
+--- slide 2 ---
+Boolean Expressions
+
+A boolean expression evaluates to true (non-zero) or false (0).
+
+Comparison operators:
+  == equal to
+  != not equal to
+  <  less than
+  >  greater than
+  <= less than or equal to
+  >= greater than or equal to
+
+Logical operators:
+  && AND (both must be true)
+  || OR (at least one must be true)
+  !  NOT (negation)
+
+--- slide 3 ---
+if / else Statements
+
+Syntax:
+  if (condition) {
+      // executed if condition is true
+  } else {
+      // executed if condition is false
+  }
+
+Example:
+  if (grade >= 90) {
+      printf("A\n");
+  } else if (grade >= 80) {
+      printf("B\n");
+  } else {
+      printf("Below B\n");
+  }
+
+--- slide 4 ---
+Common if/else Mistakes
+
+1. Using = instead of ==
+   if (x = 5)   // WRONG! This assigns 5 to x
+   if (x == 5)  // CORRECT! This compares x to 5
+
+2. Forgetting braces (dangling else):
+   if (x > 0)
+       printf("positive");
+       printf("done");  // Always executes! Not part of if
+
+3. Redundant comparisons:
+   if (x == true)  // WRONG for C
+   if (x)          // Better
+
+--- slide 5 ---
+switch Statements
+
+Useful when comparing one variable against multiple constant values:
+
+  switch (day) {
+      case 1: printf("Monday"); break;
+      case 2: printf("Tuesday"); break;
+      case 3: printf("Wednesday"); break;
+      default: printf("Other day"); break;
+  }
+
+Important: without break, execution "falls through" to the next case!
+
+--- slide 6 ---
+while Loops
+
+Repeats a block of code while a condition is true:
+
+  int count = 0;
+  while (count < 5) {
+      printf("%d\n", count);
+      count++;
+  }
+  // Prints: 0 1 2 3 4
+
+Danger: infinite loop if condition never becomes false!
+  while (1) { } // runs forever
+
+--- slide 7 ---
+for Loops
+
+Compact loop syntax with init, condition, and update:
+
+  for (int i = 0; i < 10; i++) {
+      printf("%d ", i);
+  }
+  // Prints: 0 1 2 3 4 5 6 7 8 9
+
+Equivalent while loop:
+  int i = 0;
+  while (i < 10) {
+      printf("%d ", i);
+      i++;
+  }
+
+--- slide 8 ---
+Nested Loops
+
+Loops inside loops — useful for 2D patterns and grids:
+
+  for (int row = 0; row < 3; row++) {
+      for (int col = 0; col < 4; col++) {
+          printf("* ");
+      }
+      printf("\n");
+  }
+
+Output:
+  * * * *
+  * * * *
+  * * * *
+
+Total iterations: 3 × 4 = 12
+
+--- slide 9 ---
+break and continue
+
+break: immediately exits the loop
+  for (int i = 0; i < 100; i++) {
+      if (i == 5) break;
+      printf("%d ", i);
+  }
+  // Prints: 0 1 2 3 4
+
+continue: skips to the next iteration
+  for (int i = 0; i < 5; i++) {
+      if (i == 2) continue;
+      printf("%d ", i);
+  }
+  // Prints: 0 1 3 4
+
+--- slide 10 ---
+Summary
+
+Key takeaways:
+1. Boolean expressions use comparison (==, <, >) and logical (&&, ||, !) operators
+2. if/else for two-way decisions; else if for multi-way
+3. switch for comparing against constant values (remember break!)
+4. while loops: check condition first, then execute
+5. for loops: compact syntax for counted loops
+6. Nested loops multiply iterations
+7. break exits a loop; continue skips an iteration
+
+Next lecture: Functions

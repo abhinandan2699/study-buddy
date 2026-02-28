@@ -1,0 +1,136 @@
+--- slide 1 ---
+CPSC 2120 - Data Structures and Algorithms
+Lecture 1: Introduction to Algorithm Analysis
+
+Topics:
+- What is an algorithm?
+- Why analyze algorithms?
+- Big-O notation
+- Common growth rates
+
+--- slide 2 ---
+What is an Algorithm?
+
+An algorithm is a well-defined computational procedure that takes some value (or set of values) as input and produces some value (or set of values) as output.
+
+Key properties:
+1. Input: zero or more inputs
+2. Output: at least one output
+3. Definiteness: each step is precisely defined
+4. Finiteness: terminates after a finite number of steps
+5. Effectiveness: each step is basic enough to be carried out
+
+Example: A recipe is an algorithm for cooking a dish.
+
+--- slide 3 ---
+Why Analyze Algorithms?
+
+We analyze algorithms to:
+- Predict performance before implementation
+- Compare different approaches to the same problem
+- Understand scalability — how does runtime grow with input size?
+- Make informed engineering decisions
+
+Two main resources we measure:
+- Time complexity: how many operations?
+- Space complexity: how much memory?
+
+We focus on worst-case analysis because it gives us guarantees.
+
+--- slide 4 ---
+Big-O Notation
+
+Big-O notation describes an upper bound on the growth rate of a function.
+
+Definition: f(n) = O(g(n)) if there exist constants c > 0 and n₀ such that
+f(n) ≤ c·g(n) for all n ≥ n₀
+
+Intuition: "f grows no faster than g"
+
+Examples:
+- 3n + 5 = O(n)
+- 2n² + 100n = O(n²)
+- 5 = O(1)
+
+We drop constants and lower-order terms.
+
+--- slide 5 ---
+Common Growth Rates (from fastest to slowest)
+
+| Notation   | Name          | Example               |
+|-----------|---------------|------------------------|
+| O(1)      | Constant      | Array access by index  |
+| O(log n)  | Logarithmic   | Binary search          |
+| O(n)      | Linear        | Linear search          |
+| O(n log n)| Linearithmic  | Merge sort             |
+| O(n²)     | Quadratic     | Bubble sort            |
+| O(2ⁿ)     | Exponential   | Brute-force subsets    |
+| O(n!)     | Factorial     | Brute-force permutation|
+
+Rule of thumb: O(n log n) or better is "efficient" for most practical purposes.
+
+--- slide 6 ---
+Analyzing a Simple Loop
+
+Consider:
+  sum = 0
+  for i = 1 to n:
+      sum = sum + i
+
+How many operations?
+- The assignment "sum = 0" runs once: O(1)
+- The loop runs n times
+- Each iteration does one addition and one assignment: O(1) per iteration
+- Total: O(1) + n · O(1) = O(n)
+
+This is a linear-time algorithm.
+
+--- slide 7 ---
+Analyzing Nested Loops
+
+Consider:
+  for i = 1 to n:
+      for j = 1 to n:
+          print(i, j)
+
+- Outer loop: n iterations
+- Inner loop: n iterations per outer iteration
+- Total print operations: n × n = n²
+- Time complexity: O(n²)
+
+What if the inner loop goes from i to n?
+  for i = 1 to n:
+      for j = i to n:
+          print(i, j)
+
+Total: n + (n-1) + (n-2) + ... + 1 = n(n+1)/2 = O(n²)
+
+--- slide 8 ---
+Best, Worst, and Average Case
+
+For a given algorithm, performance may vary by input:
+
+- Best case: minimum time over all inputs of size n
+  (e.g., linear search finds element at position 1)
+
+- Worst case: maximum time over all inputs of size n
+  (e.g., linear search: element not present)
+
+- Average case: expected time over all inputs of size n
+  (e.g., linear search: element at random position → n/2)
+
+We typically report worst-case because:
+- It provides a guarantee
+- Average case is often hard to define
+- Best case is misleading
+
+--- slide 9 ---
+Summary
+
+- Algorithms are step-by-step procedures for solving problems
+- We analyze them to predict and compare performance
+- Big-O notation captures the growth rate of runtime
+- Common complexities: O(1), O(log n), O(n), O(n log n), O(n²), O(2ⁿ)
+- Focus on worst-case analysis for reliable guarantees
+
+Next lecture: Linked Lists and Array Lists

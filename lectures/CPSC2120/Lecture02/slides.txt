@@ -1,0 +1,146 @@
+--- slide 1 ---
+CPSC 2120 - Data Structures and Algorithms
+Lecture 2: Linked Lists
+
+Topics:
+- Arrays vs Linked Lists
+- Singly Linked Lists
+- Doubly Linked Lists
+- Operations and complexity
+- When to use which?
+
+--- slide 2 ---
+Arrays: Review
+
+Arrays store elements in contiguous memory.
+
+Advantages:
+- O(1) random access by index
+- Cache-friendly (elements are adjacent in memory)
+- Simple and efficient for read-heavy workloads
+
+Disadvantages:
+- Fixed size (or expensive resize with copy)
+- O(n) insertion/deletion in the middle (must shift elements)
+- Wasted space if array is only partially filled
+
+--- slide 3 ---
+Linked Lists: Introduction
+
+A linked list stores elements in nodes, where each node contains:
+1. Data (the value)
+2. A pointer/reference to the next node
+
+The list is accessed through a "head" pointer to the first node.
+The last node's next pointer is null.
+
+Example: head -> [10 | *] -> [20 | *] -> [30 | null]
+
+Unlike arrays, nodes can be anywhere in memory — they don't need to be contiguous.
+
+--- slide 4 ---
+Singly Linked List Operations
+
+1. Insert at head: O(1)
+   - Create new node
+   - Point new node's next to current head
+   - Update head to new node
+
+2. Insert at tail: O(n) — must traverse to find the tail
+   (O(1) if we maintain a tail pointer)
+
+3. Delete at head: O(1)
+   - Save head's next
+   - Update head to that next node
+
+4. Search for value: O(n) — must traverse from head
+
+5. Access by index: O(n) — no random access!
+
+--- slide 5 ---
+Doubly Linked List
+
+Each node has TWO pointers:
+- next: points to the next node
+- prev: points to the previous node
+
+null <- [10 | * | *] <-> [20 | * | *] <-> [30 | * | null]
+
+Advantages over singly linked list:
+- Can traverse backwards
+- Delete a node in O(1) if you have a reference to it
+  (because you can access the previous node)
+
+Disadvantage:
+- More memory per node (extra pointer)
+- Slightly more complex code
+
+--- slide 6 ---
+Array vs Linked List: Comparison
+
+| Operation         | Array  | Linked List |
+|-------------------|--------|-------------|
+| Access by index   | O(1)   | O(n)        |
+| Search            | O(n)   | O(n)        |
+| Insert at front   | O(n)   | O(1)        |
+| Insert at end     | O(1)*  | O(1)**      |
+| Insert in middle  | O(n)   | O(1)***     |
+| Delete at front   | O(n)   | O(1)        |
+| Memory            | Compact| Overhead per node |
+
+* Amortized for dynamic arrays
+** With tail pointer
+*** If you already have a reference to the insertion point
+
+--- slide 7 ---
+When to Use Linked Lists
+
+Use a linked list when:
+- You need frequent insertions/deletions at the beginning
+- You don't need random access
+- The data size is unpredictable
+
+Use an array when:
+- You need fast random access
+- The size is known or relatively stable
+- Cache performance matters (scientific computing, game engines)
+
+In practice, arrays (and dynamic arrays like ArrayList/vector) are used far more often
+because of cache friendliness and simplicity.
+
+--- slide 8 ---
+Implementation Sketch: Singly Linked List in Pseudocode
+
+class Node:
+    data
+    next = null
+
+class LinkedList:
+    head = null
+
+    insertFront(value):
+        newNode = Node(value)
+        newNode.next = head
+        head = newNode
+
+    deleteFront():
+        if head == null: return
+        head = head.next
+
+    find(value):
+        current = head
+        while current != null:
+            if current.data == value: return current
+            current = current.next
+        return null
+
+--- slide 9 ---
+Summary
+
+- Linked lists provide dynamic sizing and O(1) insert/delete at known positions
+- Singly linked: each node points to next
+- Doubly linked: each node points to next and previous
+- Trade-off: no random access (O(n) to reach position k)
+- Choose data structure based on your dominant operations
+
+Next lecture: Stacks and Queues
