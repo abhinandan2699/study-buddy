@@ -6,12 +6,10 @@ import { useRouter, useParams } from 'next/navigation';
 interface CourseInfo {
   id: string;
   name: string;
+  code: string;
+  term: string;
   lectures: { id: string; name: string; slideCount: number }[];
   assignmentCount: number;
-}
-
-function formatCourseName(id: string): string {
-  return id.replace(/([A-Za-z]+)(\d+)/, '$1 $2');
 }
 
 function BackIcon() {
@@ -70,7 +68,7 @@ export default function CourseDetailPage() {
       .catch(() => {});
   }, [courseId]);
 
-  const displayName = formatCourseName(courseId);
+  const displayName = course?.name || courseId;
   const lectureCount = course?.lectures.length ?? 0;
   const assignmentCount = course?.assignmentCount ?? 0;
 
@@ -110,7 +108,7 @@ export default function CourseDetailPage() {
         </button>
         <h1 className="page-title" style={{ marginTop: 4 }}>{displayName}</h1>
         <div style={{ fontSize: '0.85rem', color: 'var(--text-muted)', marginTop: 2 }}>
-          {courseId} · Spring 2026
+          {course?.code || courseId}{course?.term ? ` · ${course.term}` : ''}
         </div>
         <hr className="page-divider" />
       </div>

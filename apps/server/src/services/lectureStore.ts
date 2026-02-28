@@ -169,9 +169,18 @@ export class LectureStore {
       const assignmentCount = fs.existsSync(assignmentsDir)
         ? fs.readdirSync(assignmentsDir).filter(f => f.endsWith('.md')).length
         : 0;
+
+      const metaPath = path.join(this.lectureRoot, id, 'course.json');
+      const meta = fs.existsSync(metaPath)
+        ? JSON.parse(fs.readFileSync(metaPath, 'utf-8'))
+        : {};
+
       return {
         id,
-        name: id,
+        name: meta.name || id,
+        code: meta.code || id,
+        term: meta.term || '',
+        description: meta.description || '',
         lectures: lectures.sort((a, b) => a.id.localeCompare(b.id)),
         assignmentCount,
       };

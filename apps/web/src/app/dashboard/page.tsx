@@ -6,6 +6,8 @@ import { useRouter } from 'next/navigation';
 interface CourseInfo {
   id: string;
   name: string;
+  code: string;
+  term: string;
   lectures: { id: string; name: string; slideCount: number }[];
   assignmentCount: number;
 }
@@ -21,10 +23,6 @@ const CARD_COLORS = [
   '#6e2c00',
 ];
 
-function formatCourseName(id: string): string {
-  // "CPSC1020" → "CPSC 1020", "STAT8020" → "STAT 8020"
-  return id.replace(/([A-Za-z]+)(\d+)/, '$1 $2');
-}
 
 function AnnouncementsIcon() {
   return (
@@ -99,7 +97,6 @@ export default function DashboardPage() {
           <div className="course-grid">
             {courses.map((course, idx) => {
               const color = CARD_COLORS[idx % CARD_COLORS.length];
-              const displayName = formatCourseName(course.id);
               return (
                 <div
                   key={course.id}
@@ -120,12 +117,12 @@ export default function DashboardPage() {
                     <div
                       className="course-card-name"
                       style={{ color }}
-                      title={displayName}
+                      title={course.name}
                     >
-                      {displayName}
+                      {course.name}
                     </div>
-                    <div className="course-card-code">{course.id}</div>
-                    <div className="course-card-term">Spring 2026</div>
+                    <div className="course-card-code">{course.code || course.id}</div>
+                    <div className="course-card-term">{course.term || 'Spring 2026'}</div>
                   </div>
 
                   <div className="course-card-footer">
