@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, useCallback } from 'react';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
-import { WsClient, type CourseInfo, type Citation, type TutorState } from '@/lib/ws-client';
+import { WsClient, type CourseInfo, type Citation, type TutorState, type SessionMode } from '@/lib/ws-client';
 import { MicCapture } from '@/lib/mic-capture';
 import { AudioPlayer } from '@/lib/audio-player';
 
@@ -34,7 +34,9 @@ export default function StudyBuddyPage() {
   const [connected, setConnected] = useState(false);
   const [courses, setCourses] = useState<CourseInfo[]>([]);
   const [selectedCourse, setSelectedCourse] = useState(courseId);
+  const [sessionMode, setSessionMode] = useState<SessionMode>('lecture');
   const [selectedLecture, setSelectedLecture] = useState('');
+  const [selectedAssignment, setSelectedAssignment] = useState('');
   const [sessionActive, setSessionActive] = useState(false);
   const [micActive, setMicActive] = useState(false);
   const [tutorState, setTutorState] = useState<TutorState>('listening');
@@ -76,6 +78,8 @@ export default function StudyBuddyPage() {
               ? targetCourse.lectures.find((l: any) => l.id === preselectedLecture)?.id
               : undefined;
             setSelectedLecture(defaultLecture || targetCourse.lectures[0]?.id || '');
+            const assignments = (targetCourse as CourseInfo).assignments || [];
+            setSelectedAssignment(assignments[0]?.id || '');
           }
           break;
 
@@ -167,16 +171,24 @@ export default function StudyBuddyPage() {
 
   const selectedCourseData = courses.find(c => c.id === selectedCourse);
   const lectures = selectedCourseData?.lectures || [];
+  const assignments = (selectedCourseData?.assignments || []) as { id: string; name: string }[];
 
   const handleStartSession = useCallback(() => {
-    if (!selectedCourse || !selectedLecture) return;
-    wsRef.current?.sessionStart(selectedCourse, selectedLecture);
+    if (!selectedCourse) return;
+    if (sessionMode === 'lecture' && !selectedLecture) return;
+    if (sessionMode === 'assignment' && !selectedAssignment) return;
+    wsRef.current?.sessionStart(
+      selectedCourse,
+      sessionMode,
+      sessionMode === 'lecture' ? selectedLecture : undefined,
+      sessionMode === 'assignment' ? selectedAssignment : undefined,
+    );
     setSessionActive(true);
     setTranscript([]);
     setCitations([]);
     streamingTextRef.current = '';
     setStreamingText('');
-  }, [selectedCourse, selectedLecture]);
+  }, [selectedCourse, sessionMode, selectedLecture, selectedAssignment]);
 
   const handleStopSession = useCallback(() => {
     ttsPlayingRef.current = false;
@@ -273,18 +285,53 @@ export default function StudyBuddyPage() {
           </div>
 
           <div className="select-group">
-            <label>Lecture</label>
+            <label>Topic type</label>
             <select
-              value={selectedLecture}
-              onChange={e => setSelectedLecture(e.target.value)}
+              value={sessionMode}
+              onChange={e => {
+                const mode = e.target.value as SessionMode;
+                setSessionMode(mode);
+                if (mode === 'lecture' && !selectedLecture && lectures.length) setSelectedLecture(lectures[0].id);
+                if (mode === 'assignment' && !selectedAssignment && assignments.length) setSelectedAssignment(assignments[0].id);
+              }}
               disabled={sessionActive}
             >
-              {lectures.length === 0 && <option value="">No lectures</option>}
-              {lectures.map(l => (
-                <option key={l.id} value={l.id}>{l.name} ({l.slideCount} slides)</option>
-              ))}
+              <option value="lecture">Lecture</option>
+              <option value="assignment">Assignment</option>
             </select>
           </div>
+
+          {sessionMode === 'lecture' && (
+            <div className="select-group">
+              <label>Lecture</label>
+              <select
+                value={selectedLecture}
+                onChange={e => setSelectedLecture(e.target.value)}
+                disabled={sessionActive}
+              >
+                {lectures.length === 0 && <option value="">No lectures</option>}
+                {lectures.map(l => (
+                  <option key={l.id} value={l.id}>{l.name} ({l.slideCount} slides)</option>
+                ))}
+              </select>
+            </div>
+          )}
+
+          {sessionMode === 'assignment' && (
+            <div className="select-group">
+              <label>Assignment</label>
+              <select
+                value={selectedAssignment}
+                onChange={e => setSelectedAssignment(e.target.value)}
+                disabled={sessionActive}
+              >
+                {assignments.length === 0 && <option value="">No assignments</option>}
+                {assignments.map(a => (
+                  <option key={a.id} value={a.id}>{a.name}</option>
+                ))}
+              </select>
+            </div>
+          )}
 
           <hr style={{ border: 'none', borderTop: '1px solid var(--border)' }} />
 
@@ -292,7 +339,12 @@ export default function StudyBuddyPage() {
             <button
               className="btn btn-primary"
               onClick={handleStartSession}
-              disabled={!selectedCourse || !selectedLecture || !connected}
+              disabled={
+                !selectedCourse ||
+                !connected ||
+                (sessionMode === 'lecture' && !selectedLecture) ||
+                (sessionMode === 'assignment' && !selectedAssignment)
+              }
             >
               Start Tutor
             </button>
@@ -304,8 +356,8 @@ export default function StudyBuddyPage() {
 
           {sessionActive && (
             <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
-              <p>Session: {selectedCourse}/{selectedLecture}</p>
-              <p style={{ marginTop: 6 }}>Use mic or type to ask questions.</p>
+              <p>Session: {selectedCourse} / {sessionMode === 'lecture' ? selectedLecture : selectedAssignment}</p>
+              <p style={{ marginTop: 6 }}>Use mic or type to ask questions{sessionMode === 'assignment' ? '. Assignment mode: hints only, no solutions.' : ''}.</p>
             </div>
           )}
         </div>
@@ -316,8 +368,8 @@ export default function StudyBuddyPage() {
             {transcript.length === 0 && !streamingText && (
               <div className="empty-state">
                 <p style={{ fontSize: '2rem' }}>🎓</p>
-                <p>Select a lecture and start your session.</p>
-                <p>Ask questions by voice or text!</p>
+                <p>Choose a lecture or assignment and start your session.</p>
+                <p>Ask questions by voice or text!{sessionMode === 'assignment' ? ' (Assignment: overview, deliverables, hints — no solutions.)' : ''}</p>
               </div>
             )}
 
@@ -387,16 +439,16 @@ export default function StudyBuddyPage() {
 
         {/* Right Panel */}
         <div className="right-panel">
-          <div className="panel-title">Cited Slides</div>
+          <div className="panel-title">{sessionMode === 'assignment' ? 'Cited / Assignment' : 'Cited Slides'}</div>
 
           {citations.length === 0 ? (
             <div className="empty-state" style={{ padding: '20px 0' }}>
-              <p>Slide citations will appear here.</p>
+              <p>{sessionMode === 'assignment' ? 'Assignment context is used for hints.' : 'Slide citations will appear here.'}</p>
             </div>
           ) : (
             citations.map((c, i) => (
               <div key={`${c.slide}-${i}`} className="citation-card">
-                <div className="citation-header">Slide {c.slide}</div>
+                <div className="citation-header">{c.slide === 0 ? 'Assignment' : `Slide ${c.slide}`}</div>
                 <div className="citation-excerpt">{c.excerpt}</div>
               </div>
             ))

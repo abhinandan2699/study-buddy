@@ -4,6 +4,7 @@ import type {
   ServerEvent,
   Citation,
   TutorState,
+  SessionMode,
 } from '@studybuddy/shared';
 import { LectureStore } from './services/lectureStore.js';
 import { VectorIndex } from './services/vectorIndex.js';
@@ -19,6 +20,8 @@ interface ConversationMessage {
 export class Session {
   private courseId: string | null = null;
   private lectureId: string | null = null;
+  private assignmentId: string | null = null;
+  private mode: SessionMode = 'lecture';
   private sttProvider: SttProvider | null = null;
   private currentAbort: AbortController | null = null;
   private state: TutorState = 'listening';
@@ -53,7 +56,7 @@ export class Session {
   private handleEvent(event: ClientEvent) {
     switch (event.type) {
       case 'session.start':
-        this.handleSessionStart(event.courseId, event.lectureId);
+        this.handleSessionStart(event.courseId, event.mode, event.lectureId, event.assignmentId);
         break;
       case 'audio.chunk':
         this.handleAudioChunk(event.pcm16_base64, event.sampleRate);
@@ -70,12 +73,15 @@ export class Session {
     }
   }
 
-  private handleSessionStart(courseId: string, lectureId: string) {
+  private handleSessionStart(courseId: string, mode: SessionMode, lectureId?: string, assignmentId?: string) {
     this.courseId = courseId;
-    this.lectureId = lectureId;
+    this.mode = mode;
+    this.lectureId = mode === 'lecture' ? (lectureId ?? null) : null;
+    this.assignmentId = mode === 'assignment' ? (assignmentId ?? null) : null;
     this.conversationHistory = [];
     this.setState('listening');
-    console.log(`[session] Started: ${courseId}/${lectureId}`);
+    const target = mode === 'lecture' ? `lecture ${this.lectureId}` : `assignment ${this.assignmentId}`;
+    console.log(`[session] Started: ${courseId}/${target}`);
 
     // Create STT provider
     this.sttProvider?.close();
@@ -133,8 +139,16 @@ export class Session {
   }
 
   private async processQuery(query: string) {
-    if (!this.courseId || !this.lectureId) {
+    if (!this.courseId) {
+      this.sendError('No course selected. Start a session first.');
+      return;
+    }
+    if (this.mode === 'lecture' && !this.lectureId) {
       this.sendError('No lecture selected. Start a session first.');
+      return;
+    }
+    if (this.mode === 'assignment' && !this.assignmentId) {
+      this.sendError('No assignment selected. Start a session first.');
       return;
     }
 
@@ -152,30 +166,48 @@ export class Session {
     this.conversationHistory.push({ role: 'user', content: query });
 
     try {
-      // 1. RAG retrieval
-      const citations = await this.vectorIndex.query(
-        query,
-        this.courseId,
-        this.lectureId,
-      );
+      let slideContext = '';
+      let assignmentContext = '';
+      const citations: Citation[] = [];
+
+      if (this.mode === 'lecture' && this.lectureId) {
+        // 1a. Lecture: RAG retrieval and slide context
+        const ragCitations = await this.vectorIndex.query(
+          query,
+          this.courseId,
+          this.lectureId,
+        );
+        citations.push(...ragCitations);
+        if (signal.aborted) return;
+        this.send({ type: 'rag.citations', citations });
+        const slideNumbers = citations.map(c => c.slide);
+        slideContext = this.vectorIndex.getSlideTexts(
+          this.courseId!,
+          this.lectureId!,
+          slideNumbers,
+        );
+      } else if (this.mode === 'assignment' && this.assignmentId) {
+        // 1b. Assignment: load full assignment content (no RAG)
+        const content = this.lectureStore.getAssignmentContent(this.courseId!, this.assignmentId!);
+        if (!content) {
+          this.sendError('Assignment content not found.');
+          return;
+        }
+        assignmentContext = content;
+        this.send({
+          type: 'rag.citations',
+          citations: [{ slide: 0, excerpt: `Assignment: ${this.assignmentId}` }],
+        });
+      }
 
       if (signal.aborted) return;
-
-      // Send citations to client
-      this.send({ type: 'rag.citations', citations });
-
-      // Build slide context
-      const slideNumbers = citations.map(c => c.slide);
-      const slideContext = this.vectorIndex.getSlideTexts(
-        this.courseId,
-        this.lectureId,
-        slideNumbers,
-      );
 
       // 2. Stream LLM response (full session history; current user message already at end, so pass rest to avoid duplicate)
       let fullResponse = '';
       const llmResult = await streamLlmResponse({
+        mode: this.mode,
         slideContext,
+        assignmentContext,
         userQuery: query,
         conversationHistory: this.conversationHistory.slice(0, -1),
         signal,

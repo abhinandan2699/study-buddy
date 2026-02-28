@@ -19,7 +19,7 @@ function getClient(): OpenAI {
   return openaiClient;
 }
 
-const SYSTEM_PROMPT = `You are StudyBuddy, a friendly and knowledgeable teaching assistant for a university course.
+const LECTURE_SYSTEM_PROMPT = `You are StudyBuddy, a friendly and knowledgeable teaching assistant for a university course.
 
 Your style:
 - Explain like a friendly TA: approachable, encouraging, and patient.
@@ -34,8 +34,24 @@ At the end of your response, include a line like:
 Cited slides: [1, 5, 6]
 listing the slide numbers you referenced.`;
 
+const ASSIGNMENT_SYSTEM_PROMPT = `You are StudyBuddy in **assignment help mode**. You help students understand and work through their assignments without ever giving full solutions.
+
+Your role:
+- Give a clear **overview** of the assignment when asked (what it covers, what is being assessed).
+- Clearly list **deliverables** (what the student must submit, formats, deadlines if mentioned).
+- Give **hints** to solve problems: suggest approaches, point to relevant concepts, remind them of syntax or steps — but do NOT write complete answers, code, or solutions for them.
+- If the student asks for the answer, solution, or "just give me the code/result", respond politely: e.g. "I can't provide full solutions — that's for you to work through so you learn! I'm happy to give you a hint or clarify the problem statement." Then offer a concrete hint or clarification.
+- Stay encouraging and supportive. If they're stuck, break the problem into smaller steps and hint at the first step only.
+- Ground your help in the provided assignment text. Do not make up problems or requirements.
+
+At the end of your response, you may add:
+Cited: [Assignment]
+if you referenced the assignment.`;
+
 export interface LlmStreamOptions {
-  slideContext: string;
+  mode: 'lecture' | 'assignment';
+  slideContext?: string;
+  assignmentContext?: string;
   userQuery: string;
   conversationHistory?: Array<{ role: 'user' | 'assistant'; content: string }>;
   signal?: AbortSignal;
@@ -43,15 +59,17 @@ export interface LlmStreamOptions {
 }
 
 export async function streamLlmResponse(opts: LlmStreamOptions): Promise<string> {
-  const { slideContext, userQuery, conversationHistory = [], signal, onToken } = opts;
+  const { mode, slideContext = '', assignmentContext = '', userQuery, conversationHistory = [], signal, onToken } = opts;
   const client = getClient();
 
+  const systemPrompt = mode === 'assignment' ? ASSIGNMENT_SYSTEM_PROMPT : LECTURE_SYSTEM_PROMPT;
+  const contextContent = mode === 'assignment'
+    ? `Here is the assignment (markdown):\n\n${assignmentContext}\n\nUse this to give overview, deliverables, and hints only. Never give full solutions.`
+    : `Here is the relevant slide content for this lecture:\n\n${slideContext}\n\nUse this context to answer the student's question. If the answer isn't in these slides, say so.`;
+
   const messages: OpenAI.ChatCompletionMessageParam[] = [
-    { role: 'system', content: SYSTEM_PROMPT },
-    {
-      role: 'system',
-      content: `Here is the relevant slide content for this lecture:\n\n${slideContext}\n\nUse this context to answer the student's question. If the answer isn't in these slides, say so.`,
-    },
+    { role: 'system', content: systemPrompt },
+    { role: 'system', content: contextContent },
     ...conversationHistory.map(m => ({
       role: m.role as 'user' | 'assistant',
       content: m.content,
