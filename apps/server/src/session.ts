@@ -148,6 +148,8 @@ export class Session {
     const { signal } = this.currentAbort;
 
     this.setState('thinking');
+    // Remember this question even if we get interrupted (so next answer has full context)
+    this.conversationHistory.push({ role: 'user', content: query });
 
     try {
       // 1. RAG retrieval
@@ -170,12 +172,12 @@ export class Session {
         slideNumbers,
       );
 
-      // 2. Stream LLM response (full session history so the tutor remembers all previous Q&A)
+      // 2. Stream LLM response (full session history; current user message already at end, so pass rest to avoid duplicate)
       let fullResponse = '';
       const llmResult = await streamLlmResponse({
         slideContext,
         userQuery: query,
-        conversationHistory: this.conversationHistory,
+        conversationHistory: this.conversationHistory.slice(0, -1),
         signal,
         onToken: (token) => {
           if (signal.aborted) return;
@@ -188,8 +190,7 @@ export class Session {
 
       fullResponse = llmResult;
 
-      // Save to conversation history
-      this.conversationHistory.push({ role: 'user', content: query });
+      // Save assistant reply to history (user was already pushed at start)
       this.conversationHistory.push({ role: 'assistant', content: fullResponse });
 
       // 3. Stream TTS — buffer small chunks into ~32KB pieces
@@ -242,6 +243,8 @@ export class Session {
     } catch (err: any) {
       if (err.name === 'AbortError' || signal.aborted) {
         console.log('[session] Query processing aborted');
+        // Mark this turn as interrupted so next answer has full context
+        this.conversationHistory.push({ role: 'assistant', content: '[Interrupted]' });
         return;
       }
       console.error('[session] Query processing error:', err);

@@ -12,8 +12,16 @@ export class AudioPlayer {
   private stopped = false;
   private nextStartTime = 0;
   private drainRunning = false;
+  private onPlaybackComplete: (() => void) | null = null;
 
-  constructor() {}
+  constructor(onPlaybackComplete?: () => void) {
+    this.onPlaybackComplete = onPlaybackComplete ?? null;
+  }
+
+  /** Set callback to run when all enqueued audio has finished playing */
+  setOnPlaybackComplete(cb: (() => void) | null) {
+    this.onPlaybackComplete = cb;
+  }
 
   private getContext(): AudioContext {
     if (!this.audioContext) {
@@ -112,6 +120,7 @@ export class AudioPlayer {
           if (idx !== -1) this.currentSources.splice(idx, 1);
           if (this.currentSources.length === 0 && this.queue.length === 0) {
             this.playing = false;
+            this.onPlaybackComplete?.();
           }
         };
       } catch (err) {
@@ -121,6 +130,12 @@ export class AudioPlayer {
     }
 
     this.drainRunning = false;
+
+    // If no sources were played (e.g. all chunks failed decode), signal completion
+    if (this.currentSources.length === 0 && this.queue.length === 0) {
+      this.playing = false;
+      this.onPlaybackComplete?.();
+    }
 
     // If more chunks arrived while we were decoding, drain again
     if (this.queue.length > 0 && !this.stopped) {

@@ -46,6 +46,8 @@ export default function StudyBuddyPage() {
 
   const transcriptEndRef = useRef<HTMLDivElement>(null);
   const streamingTextRef = useRef('');
+  /** True while tutor audio is playing (ElevenLabs or browser TTS). Mic is not sent to server during this time to prevent echo. */
+  const ttsPlayingRef = useRef(false);
 
   useEffect(() => {
     transcriptEndRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -55,7 +57,10 @@ export default function StudyBuddyPage() {
     const ws = new WsClient();
     wsRef.current = ws;
     micRef.current = new MicCapture();
-    playerRef.current = new AudioPlayer();
+    const player = new AudioPlayer(() => {
+      ttsPlayingRef.current = false;
+    });
+    playerRef.current = player;
 
     const unsub = ws.onEvent((event) => {
       switch (event.type) {
@@ -98,7 +103,10 @@ export default function StudyBuddyPage() {
           break;
 
         case 'tts.audio':
-          if (event.audio_base64) playerRef.current?.enqueue(event.audio_base64);
+          if (event.audio_base64) {
+            ttsPlayingRef.current = true;
+            playerRef.current?.enqueue(event.audio_base64);
+          }
           if (event.isLast) {
             const finalText = streamingTextRef.current;
             if (finalText) {
@@ -111,8 +119,12 @@ export default function StudyBuddyPage() {
 
         case 'tts.fallback':
           if (event.text.trim()) {
+            ttsPlayingRef.current = true;
             const utterance = new SpeechSynthesisUtterance(event.text);
             utterance.rate = 0.95;
+            utterance.onend = () => {
+              ttsPlayingRef.current = false;
+            };
             window.speechSynthesis.speak(utterance);
           }
           break;
@@ -120,6 +132,7 @@ export default function StudyBuddyPage() {
         case 'tutor.state':
           setTutorState(event.state);
           if (event.state === 'thinking') {
+            ttsPlayingRef.current = false;
             playerRef.current?.stop();
             playerRef.current?.reset();
             window.speechSynthesis.cancel();
@@ -166,6 +179,7 @@ export default function StudyBuddyPage() {
   }, [selectedCourse, selectedLecture]);
 
   const handleStopSession = useCallback(() => {
+    ttsPlayingRef.current = false;
     wsRef.current?.sessionStop();
     micRef.current?.stop();
     playerRef.current?.stop();
@@ -182,7 +196,10 @@ export default function StudyBuddyPage() {
       try {
         await playerRef.current?.ensureResumed();
         await micRef.current?.start((pcm16Base64, sampleRate) => {
-          wsRef.current?.sendAudioChunk(pcm16Base64, sampleRate);
+          // Don't send mic while tutor is speaking — prevents echo (server + browser TTS)
+          if (!ttsPlayingRef.current) {
+            wsRef.current?.sendAudioChunk(pcm16Base64, sampleRate);
+          }
         });
         setMicActive(true);
       } catch (err: any) {
@@ -193,6 +210,7 @@ export default function StudyBuddyPage() {
   }, [micActive]);
 
   const handleInterrupt = useCallback(() => {
+    ttsPlayingRef.current = false;
     playerRef.current?.stop();
     window.speechSynthesis.cancel();
     playerRef.current?.reset();
@@ -207,6 +225,7 @@ export default function StudyBuddyPage() {
 
   const handleSendText = useCallback(() => {
     if (!textInput.trim() || !sessionActive) return;
+    ttsPlayingRef.current = false;
     playerRef.current?.stop();
     playerRef.current?.reset();
     window.speechSynthesis.cancel();
@@ -356,8 +375,8 @@ export default function StudyBuddyPage() {
             <button
               className="interrupt-btn"
               onClick={handleInterrupt}
-              disabled={!sessionActive || tutorState === 'listening'}
-              title="Interrupt"
+              disabled={!sessionActive}
+              title="Interrupt (stop current response, then ask next question)"
             >
               <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
                 <rect x="6" y="6" width="12" height="12" rx="2" />
