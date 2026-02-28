@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, useCallback } from 'react';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
+import Image from 'next/image';
 import { WsClient, type CourseInfo, type Citation, type TutorState, type SessionMode } from '@/lib/ws-client';
 import { MicCapture } from '@/lib/mic-capture';
 import { AudioPlayer } from '@/lib/audio-player';
@@ -57,6 +58,7 @@ export default function StudyBuddyPage() {
   const [textInput, setTextInput] = useState('');
   const [error, setError] = useState('');
   const [streamingText, setStreamingText] = useState('');
+  const [citationsOpen, setCitationsOpen] = useState(false);
 
   const transcriptEndRef = useRef<HTMLDivElement>(null);
   const streamingTextRef = useRef('');
@@ -111,6 +113,7 @@ export default function StudyBuddyPage() {
 
         case 'rag.citations':
           setCitations(event.citations);
+          if (event.citations.length > 0) setCitationsOpen(true);
           break;
 
         case 'llm.token':
@@ -377,16 +380,28 @@ export default function StudyBuddyPage() {
         {/* Center Panel */}
         <div className="center-panel">
           <div className="transcript-area">
+            {/* Background logo — fades when chats appear */}
+            <div className={`logo-watermark ${transcript.length > 0 || streamingText ? 'faded' : ''}`}>
+              <Image
+                src="/studybuddy-logo.png"
+                alt=""
+                width={320}
+                height={320}
+                style={{ objectFit: 'contain' }}
+                priority
+              />
+            </div>
+
             {transcript.length === 0 && !streamingText && (
-              <div className="empty-state">
-                <p style={{ fontSize: '2rem' }}>🎓</p>
-                <p>Choose a lecture or assignment and start your session.</p>
-                <p>Ask questions by voice or text!{sessionMode === 'assignment' ? ' (Assignment: overview, deliverables, hints — no solutions.)' : ''}</p>
+              <div className="empty-state" style={{ position: 'relative', zIndex: 1 }}>
+                <p style={{ marginTop: 220, fontSize: '0.85rem', color: 'var(--text-muted)' }}>
+                  Choose a lecture or assignment and press <strong>Start Tutor</strong>
+                </p>
               </div>
             )}
 
             {transcript.map(entry => (
-              <div key={entry.id} className={`transcript-msg transcript-${entry.role}`}>
+              <div key={entry.id} className={`transcript-msg transcript-${entry.role}`} style={{ position: 'relative', zIndex: 1 }}>
                 {entry.role === 'assistant' ? (
                   <>
                     <div className="tutor-md"><ReactMarkdown>{entry.text}</ReactMarkdown></div>
@@ -405,7 +420,7 @@ export default function StudyBuddyPage() {
             ))}
 
             {streamingText && (
-              <div className="transcript-msg transcript-streaming">
+              <div className="transcript-msg transcript-streaming" style={{ position: 'relative', zIndex: 1 }}>
                 <div className="tutor-md"><ReactMarkdown>{streamingText}</ReactMarkdown></div>
                 <span style={{ animation: 'pulse 1s infinite' }}>|</span>
               </div>
@@ -462,22 +477,40 @@ export default function StudyBuddyPage() {
           </div>
         </div>
 
-        {/* Right Panel */}
-        <div className="right-panel">
-          <div className="panel-title">{sessionMode === 'assignment' ? 'Cited / Assignment' : 'Cited Slides'}</div>
+        {/* Right Panel — collapsible citations */}
+        <div className={`right-panel ${citationsOpen ? '' : 'collapsed'}`}>
+          {/* Always-visible toggle strip */}
+          <div className="citations-toggle-strip">
+            <button
+              className="citations-toggle-btn"
+              onClick={() => setCitationsOpen(o => !o)}
+              title={citationsOpen ? 'Hide citations' : 'Show cited slides'}
+            >
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                {citationsOpen
+                  ? <polyline points="9 18 15 12 9 6" />   /* › close */
+                  : <polyline points="15 18 9 12 15 6" />  /* ‹ open */
+                }
+              </svg>
+            </button>
+          </div>
 
-          {citations.length === 0 ? (
-            <div className="empty-state" style={{ padding: '20px 0' }}>
-              <p>{sessionMode === 'assignment' ? 'Assignment context is used for hints.' : 'Slide citations will appear here.'}</p>
-            </div>
-          ) : (
-            citations.map((c, i) => (
-              <div key={`${c.slide}-${i}`} className="citation-card">
-                <div className="citation-header">{c.slide === 0 ? 'Assignment' : `Slide ${c.slide}`}</div>
-                <div className="citation-excerpt">{c.excerpt}</div>
+          {/* Scrollable citations content */}
+          <div className="citations-content">
+            <div className="panel-title">{sessionMode === 'assignment' ? 'Cited / Assignment' : 'Cited Slides'}</div>
+            {citations.length === 0 ? (
+              <div className="empty-state" style={{ padding: '20px 0' }}>
+                <p>{sessionMode === 'assignment' ? 'Assignment context is used for hints.' : 'Slide citations will appear here.'}</p>
               </div>
-            ))
-          )}
+            ) : (
+              citations.map((c, i) => (
+                <div key={`${c.slide}-${i}`} className="citation-card">
+                  <div className="citation-header">{c.slide === 0 ? 'Assignment' : `Slide ${c.slide}`}</div>
+                  <div className="citation-excerpt">{c.excerpt}</div>
+                </div>
+              ))
+            )}
+          </div>
         </div>
       </div>
     </div>

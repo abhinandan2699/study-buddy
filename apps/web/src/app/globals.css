@@ -96,22 +96,22 @@ a {
 
 .sidebar-logo {
   width: 100%;
-  height: 60px;
+  height: 80px;
   background: linear-gradient(160deg, var(--clemson-purple) 0%, var(--clemson-purple-dark) 100%);
   display: flex;
-  flex-direction: column;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  gap: 2px;
 }
 
-.sidebar-logo-label {
-  font-size: 0.5rem;
-  font-weight: 700;
-  color: rgba(255,255,255,0.6);
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
+.sidebar-logo-circle {
+  width: 66px;
+  height: 66px;
+  border-radius: 50%;
+  overflow: hidden;
+  position: relative;
+  border: 2px solid rgba(255,255,255,0.25);
+  flex-shrink: 0;
 }
 
 .sidebar-nav {
@@ -1211,6 +1211,28 @@ a {
   display: flex;
   flex-direction: column;
   gap: 12px;
+  position: relative; /* anchor for watermark */
+}
+
+/* ── Logo watermark — background of transcript area ─── */
+.logo-watermark {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 0;
+  pointer-events: none;
+  user-select: none;
+  opacity: 1;
+  transition: opacity 1.4s ease;
+  /* Radial mask: sharp centre, melts into background at edges */
+  -webkit-mask: radial-gradient(ellipse 60% 60% at center, black 30%, transparent 75%);
+          mask: radial-gradient(ellipse 60% 60% at center, black 30%, transparent 75%);
+}
+
+/* Ghost it when chats are present — still visible, not distracting */
+.logo-watermark.faded {
+  opacity: 0.08;
 }
 
 .transcript-msg {
@@ -1380,17 +1402,78 @@ a {
   cursor: not-allowed;
 }
 
-/* Right Panel */
+/* Right Panel — collapsible */
 .right-panel {
   width: 280px;
   min-width: 280px;
   background: white;
   border-left: 1px solid var(--border);
-  padding: 18px;
+  display: flex;
+  flex-direction: row;
+  overflow: hidden;
+  transition: width 0.3s cubic-bezier(0.4, 0, 0.2, 1),
+              min-width 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  flex-shrink: 0;
+}
+
+.right-panel.collapsed {
+  width: 36px;
+  min-width: 36px;
+}
+
+/* Thin strip that always shows the toggle arrow */
+.citations-toggle-strip {
+  width: 36px;
+  min-width: 36px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  padding-top: 18px;
+  border-right: 1px solid var(--border-light);
+  flex-shrink: 0;
+}
+
+.citations-toggle-btn {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  border: 1.5px solid var(--border);
+  background: var(--surface2);
+  color: var(--text-muted);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.15s, border-color 0.15s, color 0.15s;
+  flex-shrink: 0;
+}
+
+.citations-toggle-btn:hover {
+  background: var(--clemson-purple-muted);
+  border-color: var(--clemson-purple);
+  color: var(--clemson-purple);
+}
+
+/* Scrollable content area */
+.citations-content {
+  flex: 1;
+  padding: 18px 14px 18px 10px;
   display: flex;
   flex-direction: column;
   gap: 10px;
   overflow-y: auto;
+  overflow-x: hidden;
+  /* Fade out when collapsing */
+  opacity: 1;
+  transition: opacity 0.2s ease;
+}
+
+.right-panel.collapsed .citations-content {
+  opacity: 0;
+  pointer-events: none;
+  /* Keep in DOM for smooth transition but invisible */
+  min-width: 244px; /* prevent layout collapse before width transition ends */
 }
 
 .citation-card {

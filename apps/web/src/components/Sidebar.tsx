@@ -1,19 +1,8 @@
 'use client';
 
 import Link from 'next/link';
+import Image from 'next/image';
 import { usePathname } from 'next/navigation';
-
-function PawIcon() {
-  return (
-    <svg width="32" height="32" viewBox="0 0 100 100" fill="white" xmlns="http://www.w3.org/2000/svg">
-      <ellipse cx="25" cy="20" rx="10" ry="13" />
-      <ellipse cx="50" cy="13" rx="10" ry="13" />
-      <ellipse cx="75" cy="20" rx="10" ry="13" />
-      <ellipse cx="12" cy="42" rx="9" ry="11" />
-      <path d="M50 35 C20 35 10 55 15 75 C20 90 35 95 50 95 C65 95 80 90 85 75 C90 55 80 35 50 35Z" />
-    </svg>
-  );
-}
 
 function DashboardIcon() {
   return (
@@ -44,8 +33,15 @@ export function Sidebar() {
   return (
     <nav className="sidebar">
       <div className="sidebar-logo">
-        <PawIcon />
-        <span className="sidebar-logo-label">StudyBuddy</span>
+        <div className="sidebar-logo-circle">
+          <Image
+            src="/profile.png"
+            alt="StudyBuddy"
+            fill
+            style={{ objectFit: 'cover' }}
+            priority
+          />
+        </div>
       </div>
 
       <div className="sidebar-nav">
