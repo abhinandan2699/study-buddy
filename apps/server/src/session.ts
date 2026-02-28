@@ -187,22 +187,43 @@ export class Session {
       this.conversationHistory.push({ role: 'user', content: query });
       this.conversationHistory.push({ role: 'assistant', content: fullResponse });
 
-      // 3. Stream TTS
+      // 3. Stream TTS — buffer small chunks into ~32KB pieces
+      //    so the browser can decode complete MP3 frames without jitter
       this.setState('speaking');
+
+      const TTS_BUFFER_SIZE = 32 * 1024; // 32KB minimum before sending
+      let ttsBuffer = Buffer.alloc(0);
 
       await streamTts({
         text: fullResponse,
         signal,
         onAudioChunk: (chunk, isLast) => {
           if (signal.aborted) return;
+
           if (chunk.length > 0) {
+            ttsBuffer = Buffer.concat([ttsBuffer, chunk]);
+          }
+
+          if (isLast) {
+            // Flush whatever remains
+            if (ttsBuffer.length > 0) {
+              this.send({
+                type: 'tts.audio',
+                audio_base64: ttsBuffer.toString('base64'),
+                isLast: true,
+              });
+            } else {
+              this.send({ type: 'tts.audio', audio_base64: '', isLast: true });
+            }
+            ttsBuffer = Buffer.alloc(0);
+          } else if (ttsBuffer.length >= TTS_BUFFER_SIZE) {
+            // Send buffered chunk
             this.send({
               type: 'tts.audio',
-              audio_base64: chunk.toString('base64'),
-              isLast,
+              audio_base64: ttsBuffer.toString('base64'),
+              isLast: false,
             });
-          } else if (isLast) {
-            this.send({ type: 'tts.audio', audio_base64: '', isLast: true });
+            ttsBuffer = Buffer.alloc(0);
           }
         },
       });

@@ -1,5 +1,6 @@
 /**
- * Audio player that queues MP3 chunks and plays them sequentially.
+ * Audio player that queues MP3 chunks and plays them seamlessly.
+ * Uses precise AudioContext scheduling to eliminate gaps between chunks.
  * Supports immediate stop (for barge-in).
  */
 
@@ -7,8 +8,10 @@ export class AudioPlayer {
   private audioContext: AudioContext | null = null;
   private queue: ArrayBuffer[] = [];
   private playing = false;
-  private currentSource: AudioBufferSourceNode | null = null;
+  private currentSources: AudioBufferSourceNode[] = [];
   private stopped = false;
+  private nextStartTime = 0;
+  private drainRunning = false;
 
   constructor() {}
 
@@ -32,8 +35,8 @@ export class AudioPlayer {
       }
       this.queue.push(bytes.buffer);
 
-      if (!this.playing) {
-        this.playNext();
+      if (!this.drainRunning) {
+        this.drainQueue();
       }
     } catch (err) {
       console.error('[audio] Failed to decode chunk:', err);
@@ -44,13 +47,15 @@ export class AudioPlayer {
   stop() {
     this.stopped = true;
     this.queue = [];
-    if (this.currentSource) {
+    for (const source of this.currentSources) {
       try {
-        this.currentSource.stop();
+        source.stop();
       } catch {}
-      this.currentSource = null;
     }
+    this.currentSources = [];
     this.playing = false;
+    this.drainRunning = false;
+    this.nextStartTime = 0;
   }
 
   /** Reset so new audio can be played after a stop */
@@ -58,58 +63,68 @@ export class AudioPlayer {
     this.stopped = false;
     this.queue = [];
     this.playing = false;
+    this.drainRunning = false;
+    this.nextStartTime = 0;
   }
 
   get isPlaying() {
     return this.playing;
   }
 
-  private async playNext() {
-    if (this.stopped) {
-      this.playing = false;
-      return;
-    }
-
-    if (this.queue.length === 0) {
-      this.playing = false;
-      return;
-    }
-
+  /**
+   * Drain the queue: decode and schedule each chunk at precise times
+   * so they play back-to-back with no gaps.
+   */
+  private async drainQueue() {
+    if (this.drainRunning) return;
+    this.drainRunning = true;
     this.playing = true;
-    const chunk = this.queue.shift()!;
 
-    try {
-      const ctx = this.getContext();
-      if (ctx.state === 'suspended') {
-        await ctx.resume();
-      }
+    const ctx = this.getContext();
+    if (ctx.state === 'suspended') {
+      await ctx.resume();
+    }
 
-      const audioBuffer = await ctx.decodeAudioData(chunk.slice(0)); // slice to avoid detached buffer
-      if (this.stopped) {
-        this.playing = false;
-        return;
-      }
+    while (this.queue.length > 0) {
+      if (this.stopped) break;
 
-      const source = ctx.createBufferSource();
-      source.buffer = audioBuffer;
-      source.connect(ctx.destination);
+      const chunk = this.queue.shift()!;
 
-      this.currentSource = source;
+      try {
+        const audioBuffer = await ctx.decodeAudioData(chunk.slice(0));
+        if (this.stopped) break;
 
-      return new Promise<void>((resolve) => {
+        const source = ctx.createBufferSource();
+        source.buffer = audioBuffer;
+        source.connect(ctx.destination);
+
+        // Schedule at precise time — no gap between chunks
+        const now = ctx.currentTime;
+        const startAt = Math.max(this.nextStartTime, now);
+        source.start(startAt);
+        this.nextStartTime = startAt + audioBuffer.duration;
+
+        this.currentSources.push(source);
+
+        // Clean up finished sources
         source.onended = () => {
-          this.currentSource = null;
-          resolve();
-          // Play next chunk
-          this.playNext();
+          const idx = this.currentSources.indexOf(source);
+          if (idx !== -1) this.currentSources.splice(idx, 1);
+          if (this.currentSources.length === 0 && this.queue.length === 0) {
+            this.playing = false;
+          }
         };
-        source.start(0);
-      });
-    } catch (err) {
-      console.error('[audio] Playback error:', err);
-      this.playing = false;
-      // Try next chunk
-      this.playNext();
+      } catch (err) {
+        console.error('[audio] Decode error:', err);
+        // Skip bad chunk, continue with next
+      }
+    }
+
+    this.drainRunning = false;
+
+    // If more chunks arrived while we were decoding, drain again
+    if (this.queue.length > 0 && !this.stopped) {
+      this.drainQueue();
     }
   }
 
