@@ -27,11 +27,14 @@ async function main() {
     console.warn('[main] Skipping embedding index — no API key or no lectures');
   }
 
-  // Express app (for health check and CORS)
+  // Express app
   const app = express();
+  app.use(express.json());
   app.use((_req, res, next) => {
     res.header('Access-Control-Allow-Origin', '*');
     res.header('Access-Control-Allow-Headers', '*');
+    res.header('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+    if (_req.method === 'OPTIONS') { res.sendStatus(200); return; }
     next();
   });
 
@@ -51,6 +54,110 @@ async function main() {
       await vectorIndex.buildIndex(newChunks);
     }
     res.json({ courses: lectureStore.getCourses() });
+  });
+
+  // ═══════════════════════════════════════════════════════
+  // Agent Tool Endpoints — called by Copilot Studio agent
+  // ═══════════════════════════════════════════════════════
+
+  /** List all available courses and their lectures */
+  app.get('/actions/listCourses', (_req, res) => {
+    console.log('[actions] listCourses called');
+    res.json({ courses: lectureStore.getCourses() });
+  });
+
+  /** Search lecture slides using RAG vector search */
+  app.post('/actions/searchSlides', async (req, res) => {
+    const { courseId, lectureId, query } = req.body;
+    console.log(`[actions] searchSlides: course=${courseId} lecture=${lectureId} query="${query}"`);
+
+    if (!courseId || !lectureId || !query) {
+      res.status(400).json({ error: 'Missing courseId, lectureId, or query' });
+      return;
+    }
+
+    try {
+      const citations = await vectorIndex.query(query, courseId, lectureId);
+      const slideNumbers = citations.map(c => c.slide);
+      const slideContext = vectorIndex.getSlideTexts(courseId, lectureId, slideNumbers);
+
+      res.json({
+        citations,
+        slideContext,
+        courseId,
+        lectureId,
+      });
+    } catch (err: any) {
+      console.error('[actions] searchSlides error:', err);
+      res.status(500).json({ error: err.message });
+    }
+  });
+
+  /** Get full slide content for a specific lecture */
+  app.post('/actions/getSlides', (req, res) => {
+    const { courseId, lectureId } = req.body;
+    console.log(`[actions] getSlides: course=${courseId} lecture=${lectureId}`);
+
+    if (!courseId || !lectureId) {
+      res.status(400).json({ error: 'Missing courseId or lectureId' });
+      return;
+    }
+
+    const lecture = lectureStore.getLecture(courseId, lectureId);
+    if (!lecture) {
+      res.status(404).json({ error: `Lecture ${courseId}/${lectureId} not found` });
+      return;
+    }
+
+    res.json({
+      courseId,
+      lectureId,
+      slides: lecture.slides,
+      slideCount: lecture.slides.length,
+    });
+  });
+
+  /** Generate quiz questions from lecture slides */
+  app.post('/actions/generateQuiz', async (req, res) => {
+    const { courseId, lectureId, numQuestions = 3 } = req.body;
+    console.log(`[actions] generateQuiz: course=${courseId} lecture=${lectureId} n=${numQuestions}`);
+
+    if (!courseId || !lectureId) {
+      res.status(400).json({ error: 'Missing courseId or lectureId' });
+      return;
+    }
+
+    const lecture = lectureStore.getLecture(courseId, lectureId);
+    if (!lecture) {
+      res.status(404).json({ error: `Lecture ${courseId}/${lectureId} not found` });
+      return;
+    }
+
+    // Build slide text for LLM
+    const slideText = lecture.slides
+      .map(s => `[Slide ${s.slideNumber}]\n${s.text}`)
+      .join('\n\n');
+
+    try {
+      const { streamLlmResponse } = await import('./services/llm.js');
+      let quizText = '';
+      await streamLlmResponse({
+        slideContext: slideText,
+        userQuery: `Generate exactly ${numQuestions} multiple-choice quiz questions based on these lecture slides. For each question, provide 4 options (A-D) and indicate the correct answer. Format as JSON array: [{"question":"...","options":["A)...","B)...","C)...","D)..."],"answer":"A"}]`,
+        onToken: (token) => { quizText += token; },
+      });
+
+      // Try to extract JSON from the response
+      const jsonMatch = quizText.match(/\[[\s\S]*\]/);
+      if (jsonMatch) {
+        res.json({ quiz: JSON.parse(jsonMatch[0]), courseId, lectureId });
+      } else {
+        res.json({ quiz: quizText, courseId, lectureId });
+      }
+    } catch (err: any) {
+      console.error('[actions] generateQuiz error:', err);
+      res.status(500).json({ error: err.message });
+    }
   });
 
   const server = http.createServer(app);

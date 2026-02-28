@@ -208,7 +208,7 @@ class AzureSpeechStt implements SttProvider {
           'Content-Type': `audio/wav; codecs=audio/pcm; samplerate=${this.sampleRate}`,
           'Accept': 'application/json',
         },
-        body: wav,
+        body: wav as unknown as BodyInit,
       });
 
       if (!response.ok) {

@@ -7,7 +7,7 @@ import type {
 } from '@studybuddy/shared';
 import { LectureStore } from './services/lectureStore.js';
 import { VectorIndex } from './services/vectorIndex.js';
-import { streamLlmResponse } from './services/llm.js';
+import { agentStreamResponse, streamLlmResponse, type ToolExecutors } from './services/llm.js';
 import { streamTts } from './services/tts.js';
 import { createSttProvider, type SttProvider } from './services/stt.js';
 
@@ -150,43 +150,62 @@ export class Session {
     this.setState('thinking');
 
     try {
-      // 1. RAG retrieval
-      const citations = await this.vectorIndex.query(
-        query,
-        this.courseId,
-        this.lectureId,
-      );
+      // Build tool executors — these are the actions the LLM agent can call
+      const tools: ToolExecutors = {
+        listCourses: () => {
+          return { courses: this.lectureStore.getCourses() };
+        },
+        searchSlides: async (args) => {
+          const citations = await this.vectorIndex.query(args.query, args.courseId, args.lectureId);
+          const slideNumbers = citations.map(c => c.slide);
+          const slideContext = this.vectorIndex.getSlideTexts(args.courseId, args.lectureId, slideNumbers);
+          return { citations, slideContext, courseId: args.courseId, lectureId: args.lectureId };
+        },
+        getSlides: (args) => {
+          const lecture = this.lectureStore.getLecture(args.courseId, args.lectureId);
+          if (!lecture) return { error: `Lecture ${args.courseId}/${args.lectureId} not found` };
+          return { slides: lecture.slides, slideCount: lecture.slides.length };
+        },
+        generateQuiz: async (args) => {
+          const lecture = this.lectureStore.getLecture(args.courseId, args.lectureId);
+          if (!lecture) return { error: `Lecture ${args.courseId}/${args.lectureId} not found` };
+          const slideText = lecture.slides.map(s => `[Slide ${s.slideNumber}]\n${s.text}`).join('\n\n');
+          const numQ = args.numQuestions || 3;
+          let quizText = '';
+          await streamLlmResponse({
+            slideContext: slideText,
+            userQuery: `Generate exactly ${numQ} multiple-choice quiz questions based on these lecture slides. For each question, provide 4 options (A-D) and indicate the correct answer. Format as JSON array: [{"question":"...","options":["A)...","B)...","C)...","D)..."],"answer":"A"}]`,
+            onToken: (t) => { quizText += t; },
+          });
+          const jsonMatch = quizText.match(/\[[\s\S]*\]/);
+          return jsonMatch ? { quiz: JSON.parse(jsonMatch[0]) } : { quiz: quizText };
+        },
+      };
 
-      if (signal.aborted) return;
-
-      // Send citations to client
-      this.send({ type: 'rag.citations', citations });
-
-      // Build slide context
-      const slideNumbers = citations.map(c => c.slide);
-      const slideContext = this.vectorIndex.getSlideTexts(
-        this.courseId,
-        this.lectureId,
-        slideNumbers,
-      );
-
-      // 2. Stream LLM response (full session history so the tutor remembers all previous Q&A)
-      let fullResponse = '';
-      const llmResult = await streamLlmResponse({
-        slideContext,
+      // Agent loop: LLM picks tools → we execute → LLM answers with context
+      const { response: fullResponse, citations } = await agentStreamResponse({
         userQuery: query,
+        courseId: this.courseId,
+        lectureId: this.lectureId,
         conversationHistory: this.conversationHistory,
+        tools,
         signal,
         onToken: (token) => {
           if (signal.aborted) return;
-          fullResponse += token;
           this.send({ type: 'llm.token', token });
+        },
+        onToolCall: (name, args) => {
+          console.log(`[session] Agent calling tool: ${name}`);
+        },
+        onToolResult: (name, result) => {
+          // Send citations to client when searchSlides returns
+          if (name === 'searchSlides' && result?.citations) {
+            this.send({ type: 'rag.citations', citations: result.citations });
+          }
         },
       });
 
       if (signal.aborted) return;
-
-      fullResponse = llmResult;
 
       // Save to conversation history
       this.conversationHistory.push({ role: 'user', content: query });
